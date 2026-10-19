@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PixelPress — Premium Image Compressor & Converter</title>
+  <meta name="description" content="Compress, resize and convert JPG, PNG, WebP, GIF, BMP, AVIF and SVG images in your browser. Private, fast and free.">
+  <meta name="theme-color" content="#f2f0e9">
+  <meta property="og:title" content="PixelPress — Smaller files. Same soul.">
+  <meta property="og:description" content="A private, studio-quality image compressor and converter that runs entirely in your browser.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23151712'/%3E%3Crect x='14' y='14' width='16' height='16' rx='3' fill='%23d8ff58'/%3E%3Crect x='34' y='14' width='16' height='16' rx='3' fill='%23d8ff58' opacity='.35'/%3E%3Crect x='14' y='34' width='16' height='16' rx='3' fill='%23d8ff58' opacity='.35'/%3E%3Crect x='34' y='34' width='16' height='16' rx='3' fill='%23d8ff58'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#" aria-label="PixelPress home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor"/>
+          <rect x="13" y="3" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="3" y="13" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="13" y="13" width="8" height="8" rx="2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span>PixelPress</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary navigation">
+      <a href="#studio">Studio</a>
+      <a href="#pdf-tool">Image to PDF</a>
+      <a href="#features">Why PixelPress</a>
+      <a href="#formats">Formats</a>
+    </nav>
+    <div class="header-badge"><span class="status-dot" aria-hidden="true"></span>100% local</div>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Image optimization studio</p>
+      <h1 id="hero-title">Smaller files.<br>Bigger <em>canvas.</em></h1>
+      <p class="hero-copy">Hit a 50 KB target, convert formats and upscale to 4K or 8K with detail sharpening. Or turn a stack of images into a polished PDF — all without uploading a single byte.</p>
+      <div class="format-strip" aria-label="Supported input formats">
+        <span class="format-label">Works with</span>
+        <span class="format-chip">JPG</span>
+        <span class="format-chip">PNG</span>
+        <span class="format-chip">WEBP</span>
+        <span class="format-chip">GIF</span>
+        <span class="format-chip">BMP</span>
+        <span class="format-chip">AVIF</span>
+        <span class="format-chip">SVG</span>
+      </div>
+    </section>
+
+    <section class="studio" id="studio" aria-labelledby="studio-title">
+      <div class="studio-card">
+        <div class="studio-head">
+          <div>
+            <p class="section-kicker">01 / Your files</p>
+            <h2 id="studio-title">Drop. Tune. Done.</h2>
+          </div>
+          <p class="studio-note">No sign-up. No uploads. No watermarks.</p>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <input type="file" id="fileInput" accept="image/*,.avif,.bmp,.gif,.jpg,.jpeg,.png,.svg,.webp" multiple hidden>
+          <div class="dropzone-icon" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 18V6"/>
+              <path d="m9 11 5-5 5 5"/>
+              <path d="M6 18v2.5A2.5 2.5 0 0 0 8.5 23h11a2.5 2.5 0 0 0 2.5-2.5V18"/>
+            </svg>
+          </div>
+          <div class="dropzone-copy">
+            <strong>Drop your images here</strong>
+            <span>or <button class="browse-btn" type="button">browse your files</button> to get started</span>
+          </div>
+          <div class="dropzone-meta">JPG · PNG · WEBP · GIF · BMP · AVIF · SVG</div>
+          <div class="dropzone-corner corner-tl" aria-hidden="true"></div>
+          <div class="dropzone-corner corner-tr" aria-hidden="true"></div>
+          <div class="dropzone-corner corner-bl" aria-hidden="true"></div>
+          <div class="dropzone-corner corner-br" aria-hidden="true"></div>
+        </div>
+
+        <div class="settings" aria-label="Compression settings">
+          <fieldset class="control-group format-control">
+            <legend>Output format</legend>
+            <div class="format-pills">
+              <label>
+                <input type="radio" name="format" value="image/webp" checked>
+                <span>WebP<small>best overall</small></span>
+              </label>
+              <label>
+                <input type="radio" name="format" value="image/jpeg">
+                <span>JPEG<small>universal</small></span>
+              </label>
+              <label>
+                <input type="radio" name="format" value="image/png">
+                <span>PNG<small>lossless</small></span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="quality-control">
+            <div class="control-label">
+              <label for="quality">Quality</label>
+              <output id="qualityValue" for="quality">82%</output>
+            </div>
+            <input type="range" id="quality" min="30" max="100" step="1" value="82">
+            <div class="scale"><span>Smaller</span><span>Sharper</span></div>
+          </div>
+
+          <div class="size-control">
+            <div class="control-label">
+              <label for="sizePreset">Output size</label>
+              <span class="optional">upscale</span>
+            </div>
+            <div class="select-unit">
+              <select id="sizePreset">
+                <option value="original">Original</option>
+                <option value="2560">2K · 2560px</option>
+                <option value="3840">4K · 3840px</option>
+                <option value="7680">8K · 7680px</option>
+                <option value="custom">Custom width</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m4 6 4 4 4-4"/>
+              </svg>
+            </div>
+            <div class="input-unit custom-width" id="customWidthRow" hidden>
+              <input type="number" id="customWidth" min="64" max="7680" placeholder="Width" inputmode="numeric">
+              <span>px</span>
+            </div>
+          </div>
+
+          <div class="target-control">
+            <div class="control-label">
+              <label for="targetSize">Target size</label>
+              <span class="optional">smart</span>
+            </div>
+            <div class="select-unit">
+              <select id="targetSize">
+                <option value="0" selected>Auto · best</option>
+                <option value="51200">50 KB</option>
+                <option value="61440">60 KB</option>
+                <option value="102400">100 KB</option>
+                <option value="262144">250 KB</option>
+                <option value="524288">500 KB</option>
+              </select>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m4 6 4 4 4-4"/>
+              </svg>
+            </div>
+          </div>
+
+          <button class="apply-btn" id="applySettings" type="button" hidden>Apply settings</button>
+        </div>
+
+        <p class="settings-note">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="6"/>
+            <path d="M8 7.2v3.4M8 5.4v.2"/>
+          </svg>
+          Target size finds the highest quality that fits and smart-resizes only when needed. Upscales get detail sharpening; 8K is best on desktop.
+          <label class="note-toggle"><input type="checkbox" id="keepDimensions"> Keep dimensions</label>
+        </p>
+
+        <div class="queue" id="queue" hidden>
+          <div class="queue-head">
+            <div class="queue-title">
+              <h3>Your images</h3>
+              <span class="count" id="fileCount">0</span>
+            </div>
+            <div class="queue-actions">
+              <button class="ghost-btn" id="addMore" type="button">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                  <path d="M10 4v12M4 10h12"/>
+                </svg>
+                Add images
+              </button>
+              <button class="dark-btn" id="downloadAll" type="button">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 3v9"/>
+                  <path d="m6.5 8.5 3.5 3.5 3.5-3.5"/>
+                  <path d="M4 15.5h12"/>
+                </svg>
+                Download all
+              </button>
+              <button class="icon-btn clear-btn" id="clearAll" type="button" aria-label="Clear all images" title="Clear all">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.5 5.5h13"/>
+                  <path d="M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5"/>
+                  <path d="m5.5 5.5.7 10a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-10"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="summary" aria-live="polite">
+            <div class="summary-item">
+              <span>Original</span>
+              <strong id="totalOriginal">—</strong>
+            </div>
+            <span class="summary-arrow" aria-hidden="true">→</span>
+            <div class="summary-item">
+              <span>Compressed</span>
+              <strong id="totalCompressed">—</strong>
+            </div>
+            <div class="summary-item accent">
+              <span>Saved</span>
+              <strong id="totalSaved">—</strong>
+            </div>
+            <div class="summary-progress" aria-hidden="true"><div id="savingsBar"></div></div>
+          </div>
+
+          <div class="image-grid" id="imageGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pdf-section" id="pdf-tool" aria-labelledby="pdf-title">
+      <div class="pdf-card">
+        <div class="pdf-head">
+          <div>
+            <p class="section-kicker">02 / Image to PDF</p>
+            <h2 id="pdf-title">Photos in.<br><em>Pages out.</em></h2>
+          </div>
+          <p class="pdf-intro">Turn scans, receipts or a photo set into one tidy PDF. Choose the paper size, set the quality and export — all in your browser.</p>
+        </div>
+
+        <div class="pdf-layout">
+          <div class="pdf-left">
+            <div class="dropzone pdf-dropzone" id="pdfDropzone">
+              <input type="file" id="pdfInput" accept="image/*,.avif,.bmp,.gif,.jpg,.jpeg,.png,.webp" multiple hidden>
+              <div class="dropzone-icon" aria-hidden="true">
+                <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 18V6"/>
+                  <path d="m9 11 5-5 5 5"/>
+                  <path d="M6 18v2.5A2.5 2.5 0 0 0 8.5 23h11a2.5 2.5 0 0 0 2.5-2.5V18"/>
+                </svg>
+              </div>
+              <div class="dropzone-copy">
+                <strong>Add images for your PDF</strong>
+                <span>or <button class="browse-btn" type="button">browse your files</button></span>
+              </div>
+              <div class="dropzone-meta">Each image becomes one page</div>
+            </div>
+
+            <div class="pdf-list" id="pdfList" hidden>
+              <div class="pdf-list-head">
+                <div class="pdf-list-title">
+                  <span>Pages</span>
+                  <span class="count" id="pdfCount">0</span>
+                </div>
+                <div class="pdf-list-actions">
+                  <button class="ghost-btn" id="pdfAddMore" type="button">Add more</button>
+                  <button class="icon-btn clear-btn" id="pdfClear" type="button" aria-label="Clear all PDF images" title="Clear all">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M3.5 5.5h13"/>
+                      <path d="M8 5.5V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1.5"/>
+                      <path d="m5.5 5.5.7 10a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-10"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="pdf-thumbs" id="pdfThumbs"></div>
+              <p class="pdf-order-note">Pages follow the order you add them. Remove any image before exporting.</p>
+            </div>
+          </div>
+
+          <aside class="pdf-panel" aria-label="PDF options">
+            <div class="pdf-panel-top">
+              <span class="pdf-badge">PDF</span>
+              <div>
+                <p class="pdf-panel-kicker">Export settings</p>
+                <h3>One file. Every page.</h3>
+              </div>
+            </div>
+
+            <fieldset class="control-group">
+              <legend>Page size</legend>
+              <div class="format-pills pdf-pills">
+                <label>
+                  <input type="radio" name="pdfPage" value="fit" checked>
+                  <span>Fit<small>image size</small></span>
+                </label>
+                <label>
+                  <input type="radio" name="pdfPage" value="a4">
+                  <span>A4<small>210 × 297</small></span>
+                </label>
+                <label>
+                  <input type="radio" name="pdfPage" value="letter">
+                  <span>Letter<small>8.5 × 11</small></span>
+                </label>
+              </div>
+            </fieldset>
+
+            <div class="quality-control">
+              <div class="control-label">
+                <label for="pdfQuality">PDF quality</label>
+                <output id="pdfQualityValue" for="pdfQuality">88%</output>
+              </div>
+              <input type="range" id="pdfQuality" min="50" max="100" step="1" value="88">
+              <div class="scale"><span>Lighter</span><span>Sharper</span></div>
+            </div>
+
+            <div class="pdf-facts">
+              <div><span>Pages</span><strong id="pdfPageCount">0</strong></div>
+              <div><span>Orientation</span><strong>Auto</strong></div>
+            </div>
+
+            <button class="create-pdf-btn" id="createPdf" type="button" disabled>
+              <span class="create-pdf-label">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 3v9"/>
+                  <path d="m6.5 8.5 3.5 3.5 3.5-3.5"/>
+                  <path d="M4 15.5h12"/>
+                </svg>
+                Create PDF
+              </span>
+              <span class="create-pdf-progress" id="pdfProgress"></span>
+            </button>
+            <p class="pdf-status" id="pdfStatus" aria-live="polite">Add images to begin.</p>
+
+            <div class="pdf-result" id="pdfResult" hidden>
+              <div>
+                <strong id="pdfResultName">pixelpress.pdf</strong>
+                <span id="pdfResultMeta"></span>
+              </div>
+              <button class="ghost-btn" id="pdfDownloadAgain" type="button">Download</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-section" id="features" aria-labelledby="features-title">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">03 / The details</p>
+          <h2 id="features-title">Studio results.<br><em>Zero friction.</em></h2>
+        </div>
+        <p class="section-intro">A tiny, focused tool that does the heavy lifting locally. No queues, no accounts and no mystery uploads.</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 9.6 4.1-1.2 7-5.2 7-9.6V6l-7-3Z"/>
+              <path d="m9 12 2 2 4-4"/>
+            </svg>
+          </div>
+          <span class="feature-number">01</span>
+          <h3>Private by design</h3>
+          <p>Everything runs inside your browser. Your images never touch a server, a cloud or a third party.</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="7" height="7" rx="1.5"/>
+              <rect x="14" y="4" width="7" height="7" rx="1.5"/>
+              <rect x="3" y="15" width="7" height="5" rx="1.5"/>
+              <rect x="14" y="15" width="7" height="5" rx="1.5"/>
+            </svg>
+          </div>
+          <span class="feature-number">02</span>
+          <h3>Built for batches</h3>
+          <p>Drop one image or twenty. Convert, upscale to 4K or 8K and download the whole set in one pass.</p>
+        </article>
+        <article class="feature">
+          <div class="feature-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 7h10M18 7h2M4 17h2M10 17h10"/>
+              <circle cx="16" cy="7" r="2"/>
+              <circle cx="8" cy="17" r="2"/>
+            </svg>
+          </div>
+          <span class="feature-number">03</span>
+          <h3>Fine without the fuss</h3>
+          <p>Set a target size, pick a resolution or export a PDF. Smart quality keeps files tiny and clean.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="formats-section" id="formats" aria-labelledby="formats-title">
+      <div class="formats-panel">
+        <div class="formats-glow" aria-hidden="true"></div>
+        <p class="section-kicker light">04 / Convert anything</p>
+        <div class="formats-head">
+          <h2 id="formats-title">One studio.<br><em>Every conversion.</em></h2>
+          <p>From timeless JPEG to modern WebP, PixelPress turns the formats you have into the formats you need.</p>
+        </div>
+        <div class="conversion-grid">
+          <div class="conversion"><span>JPG</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>JPEG</span></div>
+          <div class="conversion"><span>JPG</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>WebP</span></div>
+          <div class="conversion"><span>PNG</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>WebP</span></div>
+          <div class="conversion"><span>PNG</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>JPG</span></div>
+          <div class="conversion"><span>WebP</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>JPG</span></div>
+          <div class="conversion"><span>AVIF</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>WebP</span></div>
+          <div class="conversion"><span>JPG</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>PDF</span></div>
+          <div class="conversion"><span>PNG</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16"/><path d="m15 7 5 5-5 5"/></svg><span>PDF</span></div>
+        </div>
+        <p class="formats-note">Input support follows your browser. Chrome, Edge, Safari and Firefox handle the core formats; AVIF and SVG support varies by browser.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand small" href="#" aria-label="PixelPress home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor"/>
+          <rect x="13" y="3" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="3" y="13" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="13" y="13" width="8" height="8" rx="2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span>PixelPress</span>
+    </a>
+    <p>Made for people who care about every pixel. Your images stay yours.</p>
+    <span class="footer-year">© <span id="year">2026</span> PixelPress</span>
+  </footer>
+
+  <dialog class="compare-dialog" id="compareDialog">
+    <div class="compare-shell">
+      <header class="compare-head">
+        <div>
+          <p class="compare-kicker">Before / after</p>
+          <h3 id="compareTitle">Image comparison</h3>
+        </div>
+        <button class="icon-btn" id="closeCompare" type="button" aria-label="Close comparison">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="m5 5 10 10M15 5 5 15"/>
+          </svg>
+        </button>
+      </header>
+      <div class="compare-stage" id="compareStage">
+        <img id="compareOriginal" alt="Original image">
+        <img class="compare-result" id="compareResult" alt="Compressed image">
+        <div class="compare-divider" id="compareDivider" aria-hidden="true"><span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-4 4 4 4M12 6l4 4-4 4"/></svg></span></div>
+        <span class="compare-tag original">Original</span>
+        <span class="compare-tag result">Compressed</span>
+      </div>
+      <div class="compare-controls">
+        <span>Original</span>
+        <input type="range" id="compareRange" min="0" max="100" value="50" aria-label="Comparison divider position">
+        <span>Compressed</span>
+      </div>
+      <p class="compare-meta" id="compareMeta"></p>
+    </div>
+  </dialog>
+
+  <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
