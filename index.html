@@ -43,7 +43,7 @@
     <section class="hero" aria-labelledby="hero-title">
       <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Image optimization studio</p>
       <h1 id="hero-title">Smaller files.<br>Bigger <em>canvas.</em></h1>
-      <p class="hero-copy">Hit a 50 KB target, convert formats and upscale to 4K or 8K with detail sharpening. Or turn a stack of images into a polished PDF — all without uploading a single byte.</p>
+      <p class="hero-copy">Hit a 100 KB target with TinyPNG-style compression, convert formats and upscale to 4K or 8K with detail sharpening. Or turn a stack of images into a polished PDF — all without uploading a single byte.</p>
       <div class="format-strip" aria-label="Supported input formats">
         <span class="format-label">Works with</span>
         <span class="format-chip">JPG</span>
@@ -100,7 +100,7 @@
               </label>
               <label>
                 <input type="radio" name="format" value="image/png">
-                <span>PNG<small>lossless</small></span>
+                <span>PNG<small>tiny</small></span>
               </label>
             </div>
           </fieldset>
@@ -144,10 +144,10 @@
             </div>
             <div class="select-unit">
               <select id="targetSize">
-                <option value="0" selected>Auto · best</option>
+                <option value="0">Auto · best</option>
                 <option value="51200">50 KB</option>
                 <option value="61440">60 KB</option>
-                <option value="102400">100 KB</option>
+                <option value="102400" selected>100 KB</option>
                 <option value="262144">250 KB</option>
                 <option value="524288">500 KB</option>
               </select>
@@ -165,7 +165,7 @@
             <circle cx="8" cy="8" r="6"/>
             <path d="M8 7.2v3.4M8 5.4v.2"/>
           </svg>
-          Target size finds the highest quality that fits and smart-resizes only when needed. Upscales get detail sharpening; 8K is best on desktop.
+          PNG uses TinyPNG-style color compression. Target size works for PNG, JPEG and WebP — default 100 KB. Use Auto for 4K/8K upscales.
           <label class="note-toggle"><input type="checkbox" id="keepDimensions"> Keep dimensions</label>
         </p>
 
