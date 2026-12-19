@@ -20,6 +20,7 @@ function showStream(stream) {
   el('shareVideo').play().catch(() => {});
 }
 function reset() {
+  exitViewer();
   active = false;
   for (const call of calls) call.close();
   for (const conn of connections) conn.close();
@@ -105,3 +106,33 @@ el('shareCopy').onclick = async () => {
 };
 const invite = new URL(location.href).searchParams.get('share');
 if (invite) { el('shareCode').value = invite; dialog.showModal(); }
+
+const stage = el('shareStage');
+const viewer = dialog.querySelector('.share-shell');
+let theater = false;
+function exitViewer() {
+  theater = false;
+  dialog.classList.remove('share-theater');
+  if (document.fullscreenElement === viewer) document.exitFullscreen().catch(() => {});
+  try { screen.orientation?.unlock?.(); } catch {}
+  el('shareFullscreen').textContent = 'Fullscreen / landscape';
+}
+async function enterViewer() {
+  theater = true;
+  dialog.classList.add('share-theater');
+  try {
+    if (viewer.requestFullscreen) await viewer.requestFullscreen();
+    else if (viewer.webkitRequestFullscreen) viewer.webkitRequestFullscreen();
+  } catch { /* Keep the viewport-sized viewer when native fullscreen is unavailable. */ }
+  try { await screen.orientation?.lock?.('landscape'); } catch {
+    message('Rotate your device to landscape for a wider view.');
+  }
+  el('shareFullscreen').textContent = 'Exit fullscreen view';
+}
+el('shareFullscreen').onclick = () => theater ? exitViewer() : enterViewer();
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && theater) exitViewer();
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  if (!document.webkitFullscreenElement && theater) exitViewer();
+});
