@@ -1,0 +1,107 @@
+const el = id => document.getElementById(id);
+const dialog = el('shareDialog');
+let peer, capture, connections = new Set(), calls = new Set(), active = false;
+let library;
+function loadPeer() {
+  if (window.Peer) return Promise.resolve(window.Peer);
+  if (!library) library = new Promise((resolve,reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js';
+    script.onload = () => window.Peer ? resolve(window.Peer) : reject(Error('PeerJS unavailable'));
+    script.onerror = () => { library = null; script.remove(); reject(Error('Could not load meeting service.')); };
+    document.head.append(script);
+  });
+  return library;
+}
+function message(text) { el('shareStatus').textContent = text; }
+function showStream(stream) {
+  el('shareVideo').srcObject = stream;
+  el('shareWaiting').hidden = true;
+  el('shareVideo').play().catch(() => {});
+}
+function reset() {
+  active = false;
+  for (const call of calls) call.close();
+  for (const conn of connections) conn.close();
+  calls.clear(); connections.clear();
+  peer?.destroy(); peer = null;
+  capture?.getTracks().forEach(t => t.stop()); capture = null;
+  el('shareVideo').srcObject = null;
+  el('shareWaiting').hidden = false;
+  el('shareLive').hidden = true;
+  el('shareJoinForm').hidden = false;
+  el('shareStart').hidden = false;
+  el('shareStart').disabled = false;
+  el('shareJoinForm').querySelector('button').disabled = false;
+}
+function createPeer(Peer) {
+  const p = new Peer();
+  peer = p;
+  p.on('error', err => { reset(); message('Meeting error: ' + err.message); });
+  return p;
+}
+function live() {
+  el('shareLive').hidden = false;
+  el('shareJoinForm').hidden = true;
+  el('shareStart').hidden = true;
+}
+function trackCall(call, viewer) {
+  calls.add(call);
+  if (viewer) call.on('stream', showStream);
+  call.on('close', () => {
+    calls.delete(call);
+    if (viewer && active) { reset(); message('Presenter ended the session.'); }
+  });
+  call.on('error', err => message(err.message));
+}
+el('shareScreenButton').onclick = () => { dialog.showModal(); };
+el('shareClose').onclick = () => dialog.close();
+dialog.addEventListener('close', () => { reset(); message(''); });
+el('shareLeave').onclick = () => { reset(); message('Session ended.'); };
+el('shareStart').onclick = async () => {
+  message('');
+  if (!navigator.mediaDevices?.getDisplayMedia) { message('Screen sharing requires a supported browser on HTTPS or localhost.'); return; }
+  el('shareStart').disabled = true;
+  try {
+    capture = await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    const Peer = await loadPeer();
+    if (!dialog.open) { reset(); return; }
+    const p = createPeer(Peer);
+    p.on('open', id => {
+      live(); active = true; showStream(capture);
+      const url = new URL(location.href); url.searchParams.set('share', id);
+      el('shareInvite').value = url.toString();
+      message('Ready. Share the invite link with your team.');
+    });
+    p.on('connection', conn => {
+      connections.add(conn);
+      conn.on('open', () => { if (capture) trackCall(p.call(conn.peer, capture), false); });
+    });
+    capture.getVideoTracks()[0].onended = () => { reset(); message('Screen sharing stopped.'); };
+  } catch (err) { reset(); message(err.message); }
+};
+el('shareJoinForm').onsubmit = async e => {
+  e.preventDefault(); message('');
+  let code = el('shareCode').value.trim();
+  try { if (/^https?:\/\//i.test(code)) code = new URL(code).searchParams.get('share') || ''; } catch { code = ''; }
+  if (!code) { message('Enter a meeting code or invite link.'); return; }
+  el('shareJoinForm').querySelector('button').disabled = true;
+  try {
+    const Peer = await loadPeer();
+    if (!dialog.open) { reset(); return; }
+    const p = createPeer(Peer);
+    p.on('open', () => {
+      const conn = p.connect(code); connections.add(conn);
+      conn.on('open', () => { active = true; live(); el('shareInvite').value = location.href; message('Connected. Waiting for screen…'); });
+      conn.on('error', err => { reset(); message(err.message); });
+      conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
+    });
+    p.on('call', call => { call.answer(); trackCall(call, true); message('Viewing live screen.'); });
+  } catch (err) { reset(); message(err.message); }
+};
+el('shareCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(el('shareInvite').value); message('Invite copied.'); }
+  catch { el('shareInvite').focus(); el('shareInvite').select(); message('Invite selected. Copy it manually.'); }
+};
+const invite = new URL(location.href).searchParams.get('share');
+if (invite) { el('shareCode').value = invite; dialog.showModal(); }

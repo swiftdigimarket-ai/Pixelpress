@@ -2724,3 +2724,23 @@ input[type="range"]:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+.share-trigger,.share-shell button{border:0;border-radius:10px;background:var(--accent,#d8ff58);color:#151712;font:700 13px Manrope,system-ui,sans-serif;padding:11px 15px;cursor:pointer}
+.share-trigger{white-space:nowrap}
+.share-dialog{width:min(620px,calc(100vw - 24px));max-height:90vh;border:1px solid #d6d4ca;border-radius:22px;padding:0;background:#fbfaf6;color:#151712;overflow:auto}
+.share-dialog::backdrop{background:#151712aa;backdrop-filter:blur(5px)}
+.share-shell{padding:clamp(18px,4vw,32px)}
+.share-heading,.share-join{display:flex;align-items:center;gap:10px}
+.share-heading{justify-content:space-between}
+.share-heading h2{margin:4px 0;font-size:32px;letter-spacing:-.05em}
+.share-shell .share-close{background:#e8e6dd;font-size:22px;padding:4px 12px}
+.share-description,.share-footnote,#shareStatus{color:#58594e;font-size:13px;line-height:1.5}
+.share-actions{margin:18px 0}
+.share-shell label{display:block;font-size:12px;font-weight:700;margin:12px 0 6px}
+.share-join input{min-width:0;flex:1;border:1px solid #cbc9bd;border-radius:9px;background:white;padding:11px;font:inherit}
+.share-stage{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:#151712;color:white;border-radius:12px;overflow:hidden;margin:15px 0}
+.share-stage video{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.share-stage span[hidden],.share-shell [hidden]{display:none!important}
+.share-shell #shareLeave{background:#e8e6dd}
+.share-shell button:disabled{opacity:.55;cursor:wait}
+@media(max-width:540px){.site-header .header-badge{display:none}.share-trigger{padding:9px 11px;font-size:11px}}
