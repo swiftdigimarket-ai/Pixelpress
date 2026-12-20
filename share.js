@@ -69,7 +69,7 @@ el('shareStart').onclick = async () => {
   if (!navigator.mediaDevices?.getDisplayMedia) { message('Screen sharing requires a supported browser on HTTPS or localhost.'); return; }
   el('shareStart').disabled = true;
   try {
-    capture = await navigator.mediaDevices.getDisplayMedia({video:true,audio:false});
+    capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
     const Peer = await loadPeer();
     if (!dialog.open) { reset(); return; }
     const p = createPeer(Peer);
@@ -77,7 +77,7 @@ el('shareStart').onclick = async () => {
       live(); active = true; showStream(capture);
       const url = new URL(location.href); url.searchParams.set('share', id);
       el('shareInvite').value = url.toString();
-      message('Ready. Share the invite link with your team.');
+      message(capture.getAudioTracks().length ? 'Ready. Tab or system audio is included. Share the invite link.' : 'Ready. To share PC audio, choose a browser tab and enable Share tab audio in the browser picker.');
     });
     p.on('connection', conn => {
       connections.add(conn);
