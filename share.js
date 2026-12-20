@@ -81,7 +81,7 @@ el('shareStart').onclick = async () => {
     });
     p.on('connection', conn => {
       connections.add(conn);
-      conn.on('open', () => { if (capture) trackCall(p.call(conn.peer, withVoice(capture)), false); });
+      conn.on('open', () => { if (capture) { trackCall(p.call(conn.peer, capture, {metadata:{kind:'screen'}}), false); if (voiceStream) trackCall(p.call(conn.peer, voiceStream), false); } });
     });
     capture.getVideoTracks()[0].onended = () => { reset(); message('Screen sharing stopped.'); };
   } catch (err) { reset(); message(err.message); }
@@ -102,7 +102,7 @@ el('shareJoinForm').onsubmit = async e => {
       conn.on('error', err => { reset(); message(err.message); });
       conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
     });
-    p.on('call', call => { call.answer(capture ? withVoice(capture) : voiceStream || undefined); trackCall(call, !capture); if (!capture) message('Viewing live screen.'); });
+    p.on('call', call => { const isScreen = call.metadata?.kind === 'screen'; call.answer(isScreen ? undefined : voiceStream || undefined); trackCall(call, isScreen); if (isScreen) message('Viewing live screen.'); });
   } catch (err) { reset(); message(err.message); }
 };
 el('shareCopy').onclick = async () => {
@@ -142,11 +142,6 @@ document.addEventListener('webkitfullscreenchange', () => {
   if (!document.webkitFullscreenElement && theater) exitViewer();
 });
 
-function withVoice(screen) {
-  const outgoing = new MediaStream(screen.getVideoTracks());
-  if (voiceStream) for (const track of voiceStream.getAudioTracks()) outgoing.addTrack(track);
-  return outgoing;
-}
 el('shareAudio').onclick = async () => {
   if (!peer || !active) { message('Join a session before enabling voice.'); return; }
   if (voiceEnabled) {
@@ -162,13 +157,14 @@ el('shareAudio').onclick = async () => {
     if (capture) {
       for (const call of [...calls]) if (call.peer) call.close();
       calls.clear();
-      for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, withVoice(capture)), false);
-      message('Microphone is on.');
+      for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, voiceStream, {metadata:{kind:'voice'}}), false);
+      message('Screen and microphone calls are active.');
     } else {
       const presenter = el('shareCode').value.trim() || new URL(location.href).searchParams.get('share') || '';
-      trackCall(peer.call(presenter, voiceStream), false);
+      trackCall(peer.call(presenter, voiceStream, {metadata:{kind:'voice'}}), false);
       message('Microphone is on. Waiting for presenter audio…');
     }
     el('shareAudioOut').muted = false;
   } catch (err) { voiceStream = null; message(err.message || 'Microphone permission was not granted.'); }
 };
+
