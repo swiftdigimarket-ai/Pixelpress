@@ -66,25 +66,41 @@ dialog.addEventListener('close', () => { reset(); message(''); });
 el('shareLeave').onclick = () => { reset(); message('Session ended.'); };
 el('shareStart').onclick = async () => {
   message('');
-  if (!navigator.mediaDevices?.getDisplayMedia) { message('Screen sharing requires a supported browser on HTTPS or localhost.'); return; }
   el('shareStart').disabled = true;
   try {
-    capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if (navigator.mediaDevices?.getDisplayMedia) {
+      try {
+        capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      } catch (err) {
+        if (err.name === 'NotAllowedError' || err.name === 'AbortError') throw err;
+        capture = null;
+      }
+    }
     const Peer = await loadPeer();
     if (!dialog.open) { reset(); return; }
     const p = createPeer(Peer);
     p.on('open', id => {
-      live(); active = true; showStream(capture);
+      live(); active = true;
+      if (capture) showStream(capture);
       const url = new URL(location.href); url.searchParams.set('share', id);
       el('shareInvite').value = url.toString();
-      message(capture.getAudioTracks().length ? 'Ready. Tab or system audio is included. Share the invite link.' : 'Ready. To share PC audio, choose a browser tab and enable Share tab audio in the browser picker.');
+      message(capture ? (capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.') : 'Mobile session ready. Share this link, then tap Join voice to talk.');
     });
     p.on('connection', conn => {
       connections.add(conn);
-      conn.on('open', () => { if (capture) { trackCall(p.call(conn.peer, capture, {metadata:{kind:'screen'}}), false); if (voiceStream) trackCall(p.call(conn.peer, voiceStream), false); } });
+      conn.on('open', () => {
+        if (!capture && voiceStream) trackCall(p.call(conn.peer, voiceStream, {metadata:{kind:'voice'}}), false);
+        if (capture) {
+          trackCall(p.call(conn.peer, capture, {metadata:{kind:'screen'}}), false);
+          if (voiceStream) trackCall(p.call(conn.peer, voiceStream, {metadata:{kind:'voice'}}), false);
+        }
+      });
     });
-    capture.getVideoTracks()[0].onended = () => { reset(); message('Screen sharing stopped.'); };
-  } catch (err) { reset(); message(err.message); }
+    if (capture) capture.getVideoTracks()[0].onended = () => { reset(); message('Screen sharing stopped.'); };
+  } catch (err) {
+    reset();
+    message(err.name === 'NotAllowedError' ? 'Screen capture was cancelled. Tap Start sharing again to create a voice session.' : err.message);
+  }
 };
 el('shareJoinForm').onsubmit = async e => {
   e.preventDefault(); message('');
