@@ -1,7 +1,7 @@
 const el = id => document.getElementById(id);
 const dialog = el('shareDialog');
 let peer, capture, connections = new Set(), calls = new Set(), active = false;
-let library, voiceStream, voiceEnabled = false;
+let library, voiceStream, voiceEnabled = false, sourceStreams = [];
 function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (!library) library = new Promise((resolve,reject) => {
@@ -27,6 +27,7 @@ function reset() {
   calls.clear(); connections.clear();
   peer?.destroy(); peer = null;
   capture?.getTracks().forEach(t => t.stop()); capture = null;
+  for (const source of sourceStreams) source.getTracks().forEach(t => t.stop()); sourceStreams = [];
   el('shareVideo').srcObject = null;
   voiceStream?.getTracks().forEach(t => t.stop()); voiceStream = null; voiceEnabled = false;
   el('shareAudioOut').srcObject = null; el('shareAudio').textContent = 'Join voice'; el('shareAudio').setAttribute('aria-pressed','false');
@@ -40,7 +41,8 @@ function reset() {
 function createPeer(Peer) {
   const p = new Peer();
   peer = p;
-  p.on('error', err => { reset(); message('Meeting error: ' + err.message); });
+  p.on('error', err => { message('Connection issue: ' + err.message + '. Keep the host session open and retry joining.'); });
+  p.on('call', call => { call.answer(voiceStream || undefined); trackCall(call, false); });
   return p;
 }
 function live() {
@@ -51,7 +53,7 @@ function live() {
 function trackCall(call, viewer) {
   calls.add(call);
   call.on('stream', remote => {
-    if (remote.getVideoTracks().length) showStream(remote);
+    if (remote.getVideoTracks().length) { showStream(remote); el('shareStage').dataset.source = call.metadata?.kind || 'screen'; }
     if (remote.getAudioTracks().length) { const audioOnly = new MediaStream(remote.getAudioTracks()); el('shareAudioOut').srcObject = audioOnly; el('shareAudioOut').muted = false; el('shareAudioOut').play().catch(() => message('Tap Join voice once more to allow audio playback.')); }
   });
   call.on('close', () => {
@@ -118,7 +120,7 @@ el('shareJoinForm').onsubmit = async e => {
       conn.on('error', err => { reset(); message(err.message); });
       conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
     });
-    p.on('call', call => { const isScreen = call.metadata?.kind === 'screen'; call.answer(voiceStream || undefined); trackCall(call, isScreen); if (isScreen) message('Viewing live screen.'); });
+
   } catch (err) { reset(); message(err.message); }
 };
 el('shareCopy').onclick = async () => {
@@ -182,3 +184,27 @@ el('shareAudio').onclick = async () => {
   } catch (err) { voiceStream = null; message(err.message || 'Microphone permission was not granted.'); }
 };
 
+
+async function shareSource(kind) {
+  if (!peer || !active) { message('Start or join a session first.'); return; }
+  let source;
+  try {
+    if (kind === 'camera') {
+      source = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    } else {
+      if (!navigator.mediaDevices?.getDisplayMedia) throw Error('This mobile browser does not support device screen capture. Use Share camera or open the session on a desktop browser.');
+      source = await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
+    }
+    sourceStreams.push(source);
+    const id = peer.id;
+    for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, source, {metadata:{kind}}), false);
+    if (id) showStream(source);
+    source.getVideoTracks()[0].onended = () => {
+      source.getTracks().forEach(t => t.stop());
+      sourceStreams = sourceStreams.filter(item => item !== source);
+    };
+    message(kind === 'camera' ? 'Camera is shared with the room.' : 'Device screen is shared with the room.');
+  } catch (err) { message(err.message || 'Could not start this video source.'); }
+}
+el('shareCamera').onclick = () => shareSource('camera');
+el('shareDeviceScreen').onclick = () => shareSource('screen');

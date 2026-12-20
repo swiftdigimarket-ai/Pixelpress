@@ -2765,3 +2765,7 @@ input[type="range"]:disabled {
 #shareAudioOut{display:none}
 .share-theater .share-controls{position:fixed;z-index:6;right:12px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 48px));margin:0}
 .share-theater .share-controls button{box-shadow:0 2px 14px #0008}
+
+.share-controls{flex-wrap:wrap}
+.share-controls #shareCamera,.share-controls #shareDeviceScreen{background:#222;color:#fff}
+.share-theater .share-controls{max-width:calc(100vw - 24px);justify-content:flex-end}
