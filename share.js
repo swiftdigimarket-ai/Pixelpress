@@ -1,7 +1,7 @@
 const el = id => document.getElementById(id);
 const dialog = el('shareDialog');
 let peer, capture, connections = new Set(), calls = new Set(), active = false;
-let library;
+let library, voiceStream, voiceEnabled = false;
 function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (!library) library = new Promise((resolve,reject) => {
@@ -28,6 +28,8 @@ function reset() {
   peer?.destroy(); peer = null;
   capture?.getTracks().forEach(t => t.stop()); capture = null;
   el('shareVideo').srcObject = null;
+  voiceStream?.getTracks().forEach(t => t.stop()); voiceStream = null; voiceEnabled = false;
+  el('shareAudioOut').srcObject = null; el('shareAudio').textContent = 'Join voice'; el('shareAudio').setAttribute('aria-pressed','false');
   el('shareWaiting').hidden = false;
   el('shareLive').hidden = true;
   el('shareJoinForm').hidden = false;
@@ -48,7 +50,10 @@ function live() {
 }
 function trackCall(call, viewer) {
   calls.add(call);
-  if (viewer) call.on('stream', showStream);
+  call.on('stream', remote => {
+    if (viewer && remote.getVideoTracks().length) showStream(remote);
+    if (remote.getAudioTracks().length) { el('shareAudioOut').srcObject = remote; el('shareAudioOut').muted = false; el('shareAudioOut').play().catch(() => message('Tap Join voice to enable audio playback.')); }
+  });
   call.on('close', () => {
     calls.delete(call);
     if (viewer && active) { reset(); message('Presenter ended the session.'); }
@@ -76,7 +81,7 @@ el('shareStart').onclick = async () => {
     });
     p.on('connection', conn => {
       connections.add(conn);
-      conn.on('open', () => { if (capture) trackCall(p.call(conn.peer, capture), false); });
+      conn.on('open', () => { if (capture) trackCall(p.call(conn.peer, withVoice(capture)), false); });
     });
     capture.getVideoTracks()[0].onended = () => { reset(); message('Screen sharing stopped.'); };
   } catch (err) { reset(); message(err.message); }
@@ -97,7 +102,7 @@ el('shareJoinForm').onsubmit = async e => {
       conn.on('error', err => { reset(); message(err.message); });
       conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
     });
-    p.on('call', call => { call.answer(); trackCall(call, true); message('Viewing live screen.'); });
+    p.on('call', call => { call.answer(voiceStream || undefined); trackCall(call, true); message('Viewing live screen.'); });
   } catch (err) { reset(); message(err.message); }
 };
 el('shareCopy').onclick = async () => {
@@ -136,3 +141,36 @@ document.addEventListener('fullscreenchange', () => {
 document.addEventListener('webkitfullscreenchange', () => {
   if (!document.webkitFullscreenElement && theater) exitViewer();
 });
+
+function withVoice(screen) {
+  const outgoing = new MediaStream(screen.getVideoTracks());
+  if (voiceStream) for (const track of voiceStream.getAudioTracks()) outgoing.addTrack(track);
+  return outgoing;
+}
+el('shareAudio').onclick = async () => {
+  if (!peer || !active) { message('Join a session before enabling voice.'); return; }
+  if (voiceEnabled) {
+    voiceStream?.getTracks().forEach(t => t.stop()); voiceStream = null; voiceEnabled = false;
+    el('shareAudio').textContent = 'Join voice'; el('shareAudio').setAttribute('aria-pressed','false');
+    message('Microphone muted.'); return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) { message('Microphone is unavailable in this browser.'); return; }
+  try {
+    voiceStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+    voiceEnabled = true;
+    el('shareAudio').textContent = 'Mute mic'; el('shareAudio').setAttribute('aria-pressed','true');
+    if (capture) {
+      for (const call of calls) if (call.peer) call.close();
+      calls.clear();
+      for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, withVoice(capture)), false);
+      message('Microphone is on.');
+    } else {
+      for (const call of calls) if (call.peer) call.close();
+      calls.clear();
+      const presenter = el('shareCode').value.trim() || new URL(location.href).searchParams.get('share') || '';
+      trackCall(peer.call(presenter, voiceStream), true);
+      message('Microphone is on. Waiting for presenter audio…');
+    }
+    el('shareAudioOut').muted = false;
+  } catch (err) { voiceStream = null; message(err.message || 'Microphone permission was not granted.'); }
+};
