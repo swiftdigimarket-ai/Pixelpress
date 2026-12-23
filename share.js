@@ -238,7 +238,7 @@ async function shareSource(kind) {
       source.getTracks().forEach(t => t.stop());
       sourceStreams = sourceStreams.filter(item => item !== source);
     };
-    message(kind === 'camera' ? 'Camera is shared with the room.' : 'Device screen is shared with the room.');
+    message(kind === 'camera' ? 'Camera is shared with the room.' : 'Screen shared. For a clean view, choose the app or window instead of the PixelPress preview.');
   } catch (err) { message(err.message || 'Could not start this video source.'); }
   finally { if (kind === 'camera') cameraStarting = false; }
 }
