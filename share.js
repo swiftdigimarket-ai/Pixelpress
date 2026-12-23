@@ -1,6 +1,6 @@
 const el = id => document.getElementById(id);
 const dialog = el('shareDialog');
-let peer, capture, connections = new Set(), calls = new Set(), active = false;
+let peer, capture, connections = new Set(), calls = new Set(), active = false, isHost = false;
 let library, voiceStream, voiceEnabled = false, sourceStreams = [];
 let cameraStarting = false;
 function loadPeer() {
@@ -45,6 +45,7 @@ function showStream(stream, kind = 'camera') {
 function reset() {
   exitViewer();
   active = false;
+  isHost = false;
   for (const call of calls) call.close();
   for (const conn of connections) conn.close();
   calls.clear(); connections.clear();
@@ -65,7 +66,15 @@ function createPeer(Peer) {
   const p = new Peer();
   peer = p;
   p.on('error', err => { message('Connection issue: ' + err.message + '. Keep the host session open and retry joining.'); });
-  p.on('call', call => { call.answer(voiceStream || undefined); trackCall(call, false); });
+  p.on('call', call => {
+    call.answer(voiceStream || undefined);
+    trackCall(call, false, (remote) => {
+      if (!isHost || call.metadata?.kind !== 'camera' || !remote.getVideoTracks().some(track => track.readyState === 'live')) return;
+      for (const conn of connections) {
+        if (conn.open && conn.peer !== call.peer) trackCall(p.call(conn.peer, remote, {metadata:{kind:'camera',relayed:true}}), false);
+      }
+    });
+  });
   return p;
 }
 function live() {
@@ -73,10 +82,11 @@ function live() {
   el('shareJoinForm').hidden = true;
   el('shareStart').hidden = true;
 }
-function trackCall(call, viewer) {
+function trackCall(call, viewer, onStream) {
   calls.add(call);
   call.on('stream', remote => {
     if (remote.getVideoTracks().length) showStream(remote, call.metadata?.kind || 'camera');
+    onStream?.(remote);
     if (remote.getAudioTracks().length) { const audioOnly = new MediaStream(remote.getAudioTracks()); el('shareAudioOut').srcObject = audioOnly; el('shareAudioOut').muted = false; el('shareAudioOut').play().catch(() => message('Tap Join voice once more to allow audio playback.')); }
   });
   call.on('close', () => {
@@ -105,7 +115,7 @@ el('shareStart').onclick = async () => {
     if (!dialog.open) { reset(); return; }
     const p = createPeer(Peer);
     p.on('open', id => {
-      live(); active = true;
+      live(); active = true; isHost = true;
       if (capture) showStream(capture, 'screen');
       const url = new URL(location.href); url.searchParams.set('share', id);
       el('shareInvite').value = url.toString();
@@ -139,7 +149,7 @@ el('shareJoinForm').onsubmit = async e => {
     const p = createPeer(Peer);
     p.on('open', () => {
       const conn = p.connect(code); connections.add(conn);
-      conn.on('open', () => { active = true; live(); el('shareInvite').value = location.href; message('Connected. Waiting for screen…'); });
+      conn.on('open', () => { active = true; isHost = false; live(); el('shareInvite').value = location.href; message('Connected. Waiting for screen…'); });
       conn.on('error', err => { reset(); message(err.message); });
       conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
     });
