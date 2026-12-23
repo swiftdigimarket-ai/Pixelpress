@@ -15,7 +15,12 @@ function loadPeer() {
 }
 function message(text) { el('shareStatus').textContent = text; }
 const videoTiles = new Map();
-function showStream(stream) {
+function refreshStageLayout() {
+  const stage = el('shareStage');
+  stage.classList.toggle('has-screen', [...videoTiles.values()].some(video => video.dataset.kind === 'screen'));
+  stage.classList.toggle('camera-pair', [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').length > 1 && !stage.classList.contains('has-screen'));
+}
+function showStream(stream, kind = 'camera') {
   const key = stream.id;
   let video = videoTiles.get(key);
   if (!video) {
@@ -25,11 +30,14 @@ function showStream(stream) {
     el('shareStage').append(video);
     videoTiles.set(key, video);
   }
+  video.dataset.kind = kind;
   video.srcObject = stream;
+  refreshStageLayout();
   el('shareWaiting').hidden = true;
   video.play().catch(() => {});
   stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
     video.remove(); videoTiles.delete(key);
+    refreshStageLayout();
     el('shareWaiting').hidden = videoTiles.size > 0;
   }, {once:true}));
 }
@@ -67,7 +75,7 @@ function live() {
 function trackCall(call, viewer) {
   calls.add(call);
   call.on('stream', remote => {
-    if (remote.getVideoTracks().length) { showStream(remote); el('shareStage').dataset.source = call.metadata?.kind || 'screen'; }
+    if (remote.getVideoTracks().length) showStream(remote, call.metadata?.kind || 'camera');
     if (remote.getAudioTracks().length) { const audioOnly = new MediaStream(remote.getAudioTracks()); el('shareAudioOut').srcObject = audioOnly; el('shareAudioOut').muted = false; el('shareAudioOut').play().catch(() => message('Tap Join voice once more to allow audio playback.')); }
   });
   call.on('close', () => {
@@ -97,7 +105,7 @@ el('shareStart').onclick = async () => {
     const p = createPeer(Peer);
     p.on('open', id => {
       live(); active = true;
-      if (capture) showStream(capture);
+      if (capture) showStream(capture, 'screen');
       const url = new URL(location.href); url.searchParams.set('share', id);
       el('shareInvite').value = url.toString();
       message(capture ? (capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.') : 'Mobile session ready. Share this link, then tap Join voice to talk.');
@@ -212,7 +220,7 @@ async function shareSource(kind) {
     sourceStreams.push(source);
     const id = peer.id;
     for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, source, {metadata:{kind}}), false);
-    if (id) showStream(source);
+    if (id) showStream(source, kind);
     source.getVideoTracks()[0].onended = () => {
       source.getTracks().forEach(t => t.stop());
       sourceStreams = sourceStreams.filter(item => item !== source);
