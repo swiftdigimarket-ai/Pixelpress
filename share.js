@@ -2,6 +2,7 @@ const el = id => document.getElementById(id);
 const dialog = el('shareDialog');
 let peer, capture, connections = new Set(), calls = new Set(), active = false;
 let library, voiceStream, voiceEnabled = false, sourceStreams = [];
+let cameraStarting = false;
 function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (!library) library = new Promise((resolve,reject) => {
@@ -209,9 +210,11 @@ el('shareAudio').onclick = async () => {
 
 async function shareSource(kind) {
   if (!peer || !active) { message('Start or join a session first.'); return; }
+  if (kind === 'camera' && (cameraStarting || sourceStreams.some(stream => stream.getVideoTracks().some(track => track.readyState === 'live')))) return;
   let source;
   try {
     if (kind === 'camera') {
+      cameraStarting = true;
       source = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
     } else {
       if (!navigator.mediaDevices?.getDisplayMedia) throw Error('This mobile browser does not support device screen capture. Use Share camera or open the session on a desktop browser.');
@@ -227,6 +230,7 @@ async function shareSource(kind) {
     };
     message(kind === 'camera' ? 'Camera is shared with the room.' : 'Device screen is shared with the room.');
   } catch (err) { message(err.message || 'Could not start this video source.'); }
+  finally { if (kind === 'camera') cameraStarting = false; }
 }
 el('shareCamera').onclick = () => shareSource('camera');
 el('shareDeviceScreen').onclick = () => shareSource('screen');
