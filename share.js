@@ -14,10 +14,24 @@ function loadPeer() {
   return library;
 }
 function message(text) { el('shareStatus').textContent = text; }
+const videoTiles = new Map();
 function showStream(stream) {
-  el('shareVideo').srcObject = stream;
+  const key = stream.id;
+  let video = videoTiles.get(key);
+  if (!video) {
+    video = document.createElement('video');
+    video.autoplay = true; video.playsInline = true; video.muted = true;
+    video.dataset.stream = key;
+    el('shareStage').append(video);
+    videoTiles.set(key, video);
+  }
+  video.srcObject = stream;
   el('shareWaiting').hidden = true;
-  el('shareVideo').play().catch(() => {});
+  video.play().catch(() => {});
+  stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
+    video.remove(); videoTiles.delete(key);
+    el('shareWaiting').hidden = videoTiles.size > 0;
+  }, {once:true}));
 }
 function reset() {
   exitViewer();
@@ -28,7 +42,7 @@ function reset() {
   peer?.destroy(); peer = null;
   capture?.getTracks().forEach(t => t.stop()); capture = null;
   for (const source of sourceStreams) source.getTracks().forEach(t => t.stop()); sourceStreams = [];
-  el('shareVideo').srcObject = null;
+  videoTiles.forEach(video => { video.srcObject = null; video.remove(); }); videoTiles.clear();
   voiceStream?.getTracks().forEach(t => t.stop()); voiceStream = null; voiceEnabled = false;
   el('shareAudioOut').srcObject = null; el('shareAudio').textContent = 'Join voice'; el('shareAudio').setAttribute('aria-pressed','false');
   el('shareWaiting').hidden = false;
