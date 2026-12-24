@@ -23,6 +23,7 @@ function refreshStageLayout() {
   [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').forEach((video, index) => video.style.setProperty('--camera-index', index));
   stage.classList.toggle('has-screen', [...videoTiles.values()].some(video => video.dataset.kind === 'screen'));
   stage.classList.toggle('camera-pair', cameras > 1 && !stage.classList.contains('has-screen'));
+  stage.classList.toggle('camera-grid', cameras >= 3 && !stage.classList.contains('has-screen'));
 }
 function showStream(stream, kind = 'camera', participantId = '') {
   const key = kind === 'camera' && participantId ? `camera:${participantId}` : stream.id;
