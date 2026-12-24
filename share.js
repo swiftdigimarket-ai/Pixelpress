@@ -20,6 +20,7 @@ function refreshStageLayout() {
   const stage = el('shareStage');
   const cameras = [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').length;
   stage.style.setProperty('--camera-count', Math.max(1, cameras));
+  [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').forEach((video, index) => video.style.setProperty('--camera-index', index));
   stage.classList.toggle('has-screen', [...videoTiles.values()].some(video => video.dataset.kind === 'screen'));
   stage.classList.toggle('camera-pair', cameras > 1 && !stage.classList.contains('has-screen'));
 }
