@@ -73,9 +73,38 @@ function createPeer(Peer) {
       for (const conn of connections) {
         if (conn.open && conn.peer !== call.peer) trackCall(p.call(conn.peer, remote, {metadata:{kind:'camera',relayed:true}}), false);
       }
+      refreshParticipants();
     });
   });
   return p;
+}
+function refreshParticipants() {
+  const list = el('shareParticipants');
+  if (!list) return;
+  list.replaceChildren();
+  if (!isHost) return;
+  for (const conn of connections) {
+    if (!conn.open) continue;
+    const row = document.createElement('div'); row.className = 'share-participant';
+    const name = document.createElement('span'); name.textContent = `Participant ${conn.peer.slice(0,6)}`;
+    const mute = document.createElement('button'); mute.textContent = 'Mute'; mute.onclick = () => conn.send({type:'host-mute'});
+    const remove = document.createElement('button'); remove.textContent = 'Remove'; remove.onclick = () => { conn.send({type:'host-remove'}); conn.close(); connections.delete(conn); refreshParticipants(); };
+    row.append(name,mute,remove); list.append(row);
+  }
+}
+function bindConnection(conn) {
+  connections.add(conn);
+  conn.on('data', data => {
+    if (data?.type === 'host-remove') { reset(); message('The host removed you from the meeting.'); }
+    if (data?.type === 'host-mute') {
+      voiceStream?.getAudioTracks().forEach(track => { track.enabled = false; });
+      sourceStreams.forEach(stream => stream.getTracks().forEach(track => { if (track.kind === 'audio' || stream.getVideoTracks().length) track.enabled = false; }));
+      el('shareAudio').textContent = 'Mic muted by host'; el('shareAudio').setAttribute('aria-pressed','false');
+      message('The host muted your meeting media.');
+    }
+  });
+  conn.on('close', () => { connections.delete(conn); refreshParticipants(); });
+  conn.on('open', refreshParticipants);
 }
 function live() {
   el('shareLive').hidden = false;
@@ -122,7 +151,7 @@ el('shareStart').onclick = async () => {
       message(capture ? (capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.') : 'Mobile session ready. Share this link, then tap Join voice to talk.');
     });
     p.on('connection', conn => {
-      connections.add(conn);
+      bindConnection(conn);
       conn.on('open', () => {
         if (!capture && voiceStream) trackCall(p.call(conn.peer, voiceStream, {metadata:{kind:'voice'}}), false);
         if (capture) {
@@ -148,7 +177,7 @@ el('shareJoinForm').onsubmit = async e => {
     if (!dialog.open) { reset(); return; }
     const p = createPeer(Peer);
     p.on('open', () => {
-      const conn = p.connect(code); connections.add(conn);
+      const conn = p.connect(code); bindConnection(conn);
       conn.on('open', () => { active = true; isHost = false; live(); el('shareInvite').value = location.href; message('Connected. Waiting for screen…'); });
       conn.on('error', err => { reset(); message(err.message); });
       conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
@@ -220,6 +249,10 @@ el('shareAudio').onclick = async () => {
 
 async function shareSource(kind) {
   if (!peer || !active) { message('Start or join a session first.'); return; }
+  if (kind === 'camera') {
+    const current = sourceStreams.find(stream => stream.getVideoTracks().some(track => track.readyState === 'live'));
+    if (current) { current.getTracks().forEach(track => track.stop()); sourceStreams = sourceStreams.filter(stream => stream !== current); el('shareCamera').textContent = 'Share camera'; el('shareCamera').setAttribute('aria-pressed','false'); message('Camera turned off.'); return; }
+  }
   if (kind === 'camera' && (cameraStarting || sourceStreams.some(stream => stream.getVideoTracks().some(track => track.readyState === 'live')))) return;
   let source;
   try {
@@ -231,12 +264,14 @@ async function shareSource(kind) {
       source = await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});
     }
     sourceStreams.push(source);
+    if (kind === 'camera') { el('shareCamera').textContent = 'Turn camera off'; el('shareCamera').setAttribute('aria-pressed','true'); }
     const id = peer.id;
     for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, source, {metadata:{kind}}), false);
     if (id) showStream(source, kind);
     source.getVideoTracks()[0].onended = () => {
       source.getTracks().forEach(t => t.stop());
       sourceStreams = sourceStreams.filter(item => item !== source);
+      if (kind === 'camera') { el('shareCamera').textContent = 'Share camera'; el('shareCamera').setAttribute('aria-pressed','false'); }
     };
     message(kind === 'camera' ? 'Camera is shared with the room.' : 'Screen shared. For a clean view, choose the app or window instead of the PixelPress preview.');
   } catch (err) { message(err.message || 'Could not start this video source.'); }
@@ -244,3 +279,4 @@ async function shareSource(kind) {
 }
 el('shareCamera').onclick = () => shareSource('camera');
 el('shareDeviceScreen').onclick = () => shareSource('screen');
+el('shareMenuToggle').onclick = () => { const menu = el('shareMenu'); menu.hidden = !menu.hidden; el('shareMenuToggle').setAttribute('aria-expanded', String(!menu.hidden)); };

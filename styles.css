@@ -2772,10 +2772,13 @@ input[type="range"]:disabled {
 .share-theater .share-close{display:block}
 
 .share-controls{display:flex;justify-content:center;gap:8px;margin:4px 0 10px}
+.share-menu{display:flex;flex-direction:column;gap:8px;min-width:190px;padding:10px;border-radius:12px;background:#20211dcc;backdrop-filter:blur(10px)}
+.share-menu[hidden]{display:none!important}.share-participant{display:flex;align-items:center;justify-content:space-between;gap:6px;color:white;font-size:12px}.share-participant button{padding:7px 9px!important;background:#393a36!important;color:white!important}
 .share-shell #shareAudio{background:#222;color:white}
 .share-shell #shareAudio[aria-pressed="true"]{background:#d8ff58;color:#151712}
 #shareAudioOut{display:none}
-.share-theater .share-controls{position:fixed;z-index:6;right:12px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 48px));margin:0}
+.share-theater .share-controls{position:fixed;z-index:6;right:12px;top:max(12px,env(safe-area-inset-top));bottom:auto;margin:0}
+.share-theater .share-menu{position:absolute;top:calc(100% + 8px);right:0;max-height:70vh;overflow:auto}
 .share-theater .share-controls button{box-shadow:0 2px 14px #0008}
 
 .share-controls{flex-wrap:wrap}
