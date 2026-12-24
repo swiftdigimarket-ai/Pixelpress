@@ -18,8 +18,10 @@ function message(text) { el('shareStatus').textContent = text; }
 const videoTiles = new Map();
 function refreshStageLayout() {
   const stage = el('shareStage');
+  const cameras = [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').length;
+  stage.style.setProperty('--camera-count', Math.max(1, cameras));
   stage.classList.toggle('has-screen', [...videoTiles.values()].some(video => video.dataset.kind === 'screen'));
-  stage.classList.toggle('camera-pair', [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').length > 1 && !stage.classList.contains('has-screen'));
+  stage.classList.toggle('camera-pair', cameras > 1 && !stage.classList.contains('has-screen'));
 }
 function showStream(stream, kind = 'camera', participantId = '') {
   const key = kind === 'camera' && participantId ? `camera:${participantId}` : stream.id;
