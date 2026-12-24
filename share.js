@@ -21,22 +21,24 @@ function refreshStageLayout() {
   stage.classList.toggle('has-screen', [...videoTiles.values()].some(video => video.dataset.kind === 'screen'));
   stage.classList.toggle('camera-pair', [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').length > 1 && !stage.classList.contains('has-screen'));
 }
-function showStream(stream, kind = 'camera') {
-  const key = stream.id;
+function showStream(stream, kind = 'camera', participantId = '') {
+  const key = kind === 'camera' && participantId ? `camera:${participantId}` : stream.id;
   let video = videoTiles.get(key);
   if (!video) {
     video = document.createElement('video');
     video.autoplay = true; video.playsInline = true; video.muted = true;
-    video.dataset.stream = key;
+    video.dataset.stream = stream.id;
     el('shareStage').append(video);
     videoTiles.set(key, video);
   }
   video.dataset.kind = kind;
+  if (kind === 'camera' && participantId) video.dataset.participant = participantId;
   video.srcObject = stream;
   refreshStageLayout();
   el('shareWaiting').hidden = true;
   video.play().catch(() => {});
   stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
+    if (video.srcObject !== stream) return;
     video.remove(); videoTiles.delete(key);
     refreshStageLayout();
     el('shareWaiting').hidden = videoTiles.size > 0;
@@ -71,7 +73,7 @@ function createPeer(Peer) {
     trackCall(call, false, (remote) => {
       if (!isHost || call.metadata?.kind !== 'camera' || !remote.getVideoTracks().some(track => track.readyState === 'live')) return;
       for (const conn of connections) {
-        if (conn.open && conn.peer !== call.peer) trackCall(p.call(conn.peer, remote, {metadata:{kind:'camera',relayed:true}}), false);
+        if (conn.open && conn.peer !== call.peer) trackCall(p.call(conn.peer, remote, {metadata:{kind:'camera',relayed:true,participantId:call.metadata?.participantId || call.peer}}), false);
       }
       refreshParticipants();
     });
@@ -114,7 +116,7 @@ function live() {
 function trackCall(call, viewer, onStream) {
   calls.add(call);
   call.on('stream', remote => {
-    if (remote.getVideoTracks().length) showStream(remote, call.metadata?.kind || 'camera');
+    if (remote.getVideoTracks().length) showStream(remote, call.metadata?.kind || 'camera', call.metadata?.participantId || call.peer);
     onStream?.(remote);
     if (remote.getAudioTracks().length) { const audioOnly = new MediaStream(remote.getAudioTracks()); el('shareAudioOut').srcObject = audioOnly; el('shareAudioOut').muted = false; el('shareAudioOut').play().catch(() => message('Tap Join voice once more to allow audio playback.')); }
   });
@@ -266,7 +268,7 @@ async function shareSource(kind) {
     sourceStreams.push(source);
     if (kind === 'camera') { el('shareCamera').textContent = 'Turn camera off'; el('shareCamera').setAttribute('aria-pressed','true'); }
     const id = peer.id;
-    for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, source, {metadata:{kind}}), false);
+    for (const conn of connections) if (conn.open) trackCall(peer.call(conn.peer, source, {metadata:{kind,participantId:peer.id}}), false);
     if (id) showStream(source, kind);
     source.getVideoTracks()[0].onended = () => {
       source.getTracks().forEach(t => t.stop());
