@@ -162,6 +162,10 @@ el('shareStart').onclick = async () => {
           trackCall(p.call(conn.peer, capture, {metadata:{kind:'screen'}}), false);
           if (voiceStream) trackCall(p.call(conn.peer, voiceStream, {metadata:{kind:'voice'}}), false);
         }
+        for (const source of sourceStreams) {
+          const kind = source.getVideoTracks().length ? 'camera' : 'voice';
+          trackCall(p.call(conn.peer, source, {metadata:{kind,participantId:p.id}}), false);
+        }
       });
     });
     if (capture) capture.getVideoTracks()[0].onended = () => { reset(); message('Screen sharing stopped.'); };
