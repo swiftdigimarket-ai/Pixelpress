@@ -3,12 +3,14 @@ Smaller files. Bigger canvas.
 
 ## Screen sharing setup
 
-Screen sharing uses PeerJS Cloud for WebRTC signaling and Supabase Auth/Postgres to authorize meeting hosts and guest invites. Screen and voice media are sent peer-to-peer; meeting codes are private links and expire after eight hours.
+Screen sharing uses PeerJS Cloud for WebRTC signaling and Supabase Auth/Postgres to authorize meeting hosts and guest invites. Guests enter their name, email, and mobile number before joining; these details are shown to the host during that live session and are not stored. Each guest must consent to recording before joining.
+
+When the host shares a screen, the browser records the shared screen and available audio, then uploads a WebM replay to Supabase Storage when recording ends. Replays are unlisted: anyone with a replay link can watch. Replays remain until the admin deletes them from the Share Screen panel. The upload limit is 50 MB per replay; short sessions are recommended on the Supabase Free plan.
 
 Before deploying:
 
 1. In the Vercel project, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` as environment variables for each deployment environment. Use the Supabase project URL and its public anon/publishable key. Never use a Supabase `service_role` or secret key here.
-2. Run [`supabase/migrations/20261230120000_screen_share_meetings.sql`](./supabase/migrations/20261230120000_screen_share_meetings.sql) in the Supabase SQL Editor.
+2. Run [`supabase/migrations/20261230120000_screen_share_meetings.sql`](./supabase/migrations/20261230120000_screen_share_meetings.sql) and [`supabase/migrations/20261230160000_guest-registration-and-replays.sql`](./supabase/migrations/20261230160000_guest-registration-and-replays.sql) in the Supabase SQL Editor.
 3. Disable public sign-ups in Supabase Auth settings. Create the one admin user for `makwana@gmail.com` from the Supabase dashboard, set a strong unique password there, then mark that user as an admin in the SQL Editor:
 
    ```sql
@@ -20,6 +22,6 @@ Before deploying:
    Sign out and back in after changing the role so the new role is included in the session token.
 4. Redeploy the Vercel project after setting its environment variables.
 
-Only the authenticated `makwana@gmail.com` account with server-managed `app_metadata.role` set to `admin` can create or close meeting records. Guests do not need accounts: the app resolves an unguessable invite code through a restricted database function before connecting to the presenter. Row-level security prevents guests from listing meeting codes or creating sessions.
+Only the authenticated `makwana@gmail.com` account with server-managed `app_metadata.role` set to `admin` can create meetings or manage replay metadata. Guests do not need accounts: the restricted `register_screen_share_guest` database function requires valid contact details, recording consent, and an active invite before returning a presenter connection. Guest contact details are relayed to the host for that session but are not persisted. Row-level security prevents guests from listing meeting codes or replay metadata. Replay files are served from a public bucket using unguessable links, so treat replay links as private.
 
 Screen capture requires a supported browser and HTTPS (or localhost). Some networks require a TURN relay, which is not configured here.
