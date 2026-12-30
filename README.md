@@ -10,7 +10,11 @@ When the host shares a screen, the browser records the shared screen and availab
 Before deploying:
 
 1. In the Vercel project, add `SUPABASE_URL` and `SUPABASE_ANON_KEY` as environment variables for each deployment environment. Use the Supabase project URL and its public anon/publishable key. Never use a Supabase `service_role` or secret key here.
-2. Run [`supabase/migrations/20261230120000_screen_share_meetings.sql`](./supabase/migrations/20261230120000_screen_share_meetings.sql) and [`supabase/migrations/20261230160000_guest-registration-and-replays.sql`](./supabase/migrations/20261230160000_guest-registration-and-replays.sql) in the Supabase SQL Editor.
+2. Run [`supabase/migrations/20261230120000_screen_share_meetings.sql`](./supabase/migrations/20261230120000_screen_share_meetings.sql) and [`supabase/migrations/20261230160000_guest-registration-and-replays.sql`](./supabase/migrations/20261230160000_guest-registration-and-replays.sql) in the Supabase SQL Editor. The latter refreshes PostgREST's schema cache; if the app still reports a missing guest-registration RPC, run this in SQL Editor:
+
+   ```sql
+   notify pgrst, 'reload schema';
+   ```
 3. Disable public sign-ups in Supabase Auth settings. Create the one admin user for `makwana@gmail.com` from the Supabase dashboard, set a strong unique password there, then mark that user as an admin in the SQL Editor:
 
    ```sql
