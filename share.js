@@ -7,6 +7,7 @@ let supabase, supabaseLoad, currentUser, activeMeetingCode, adminFormOpen = fals
 let recorder, recordingFinished, recordingSavePromise, recordingChunks = [], recordingBytes = 0, recordingAudioContext, recordingAudioDestination;
 let recordingAudioNodes = [], recordingAudioStreams = new Set(), resetPromise;
 const participantProfiles = new Map();
+let localGuestProfile = null;
 const ADMIN_EMAIL = 'makwana@gmail.com';
 const REPLAY_BUCKET = 'screen-share-replays';
 function isAdmin(user = currentUser) {
@@ -111,6 +112,13 @@ function createMeetingCode() {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
   return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
+function meetingInviteLink(code) {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('share', code);
+  return url.toString();
 }
 function replayLink(code) {
   const url = new URL(location.href);
@@ -228,11 +236,21 @@ function loadPeer() {
 }
 function message(text) { el('shareStatus').textContent = text; }
 const videoTiles = new Map();
+const videoLabels = new Map();
+const videoBackdrops = new Map();
 function refreshStageLayout() {
   const stage = el('shareStage');
   const cameras = [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').length;
   stage.style.setProperty('--camera-count', Math.max(1, cameras));
-  [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').forEach((video, index) => video.style.setProperty('--camera-index', index));
+  stage.classList.toggle('has-cameras', cameras > 0);
+  [...videoTiles.entries()].filter(([, video]) => video.dataset.kind === 'camera').forEach(([key, video], index) => {
+    video.style.setProperty('--camera-index', index);
+    const label = videoLabels.get(key);
+    label?.style.setProperty('--camera-index', index);
+    label?.style.setProperty('--camera-count', Math.max(1, cameras));
+    label?.style.setProperty('--camera-column', index % 2);
+    label?.style.setProperty('--camera-row', Math.floor(index / 2));
+  });
   stage.classList.toggle('has-screen', [...videoTiles.values()].some(video => video.dataset.kind === 'screen'));
   stage.classList.toggle('camera-pair', cameras > 1 && !stage.classList.contains('has-screen'));
   stage.classList.toggle('camera-grid', cameras >= 3 && !stage.classList.contains('has-screen'));
@@ -244,18 +262,44 @@ function showStream(stream, kind = 'camera', participantId = '') {
     video = document.createElement('video');
     video.autoplay = true; video.playsInline = true; video.muted = true;
     video.dataset.stream = stream.id;
-    el('shareStage').append(video);
+    const label = document.createElement('span');
+    label.className = 'share-video-name';
+    if (kind === 'screen') {
+      const backdrop = document.createElement('video');
+      backdrop.className = 'share-screen-backdrop';
+      backdrop.autoplay = true; backdrop.playsInline = true; backdrop.muted = true;
+      backdrop.setAttribute('aria-hidden', 'true');
+      backdrop.tabIndex = -1;
+      backdrop.srcObject = stream;
+      videoBackdrops.set(key, backdrop);
+      el('shareStage').append(backdrop, video, label);
+      backdrop.play().catch(() => {});
+    } else {
+      el('shareStage').append(video, label);
+    }
     videoTiles.set(key, video);
+    videoLabels.set(key, label);
   }
   video.dataset.kind = kind;
   if (kind === 'camera' && participantId) video.dataset.participant = participantId;
+  const label = videoLabels.get(key);
+  label.dataset.kind = kind;
+  label.textContent = kind === 'screen'
+    ? 'Host'
+    : peer?.id === participantId
+      ? (isHost ? 'Host' : `You · ${localGuestProfile?.name || 'Guest'}`)
+      : participantProfiles.get(participantId)?.name || `Guest ${participantId.slice(0, 6)}`;
   video.srcObject = stream;
   refreshStageLayout();
   el('shareWaiting').hidden = true;
   video.play().catch(() => {});
   stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
     if (video.srcObject !== stream) return;
+    video.srcObject = null;
     video.remove(); videoTiles.delete(key);
+    videoLabels.get(key)?.remove(); videoLabels.delete(key);
+    const backdrop = videoBackdrops.get(key);
+    if (backdrop) { backdrop.srcObject = null; backdrop.remove(); videoBackdrops.delete(key); }
     refreshStageLayout();
     el('shareWaiting').hidden = videoTiles.size > 0;
   }, {once:true}));
@@ -406,7 +450,7 @@ function reset() {
     const savePromise = wasHost ? finishRecordingAndSave() : Promise.resolve(null);
     for (const call of calls) call.close();
     for (const conn of connections) conn.close();
-    calls.clear(); connections.clear(); participantProfiles.clear();
+    calls.clear(); connections.clear(); participantProfiles.clear(); localGuestProfile = null;
     peer?.destroy(); peer = null;
     let savedReplay = null;
     let recordingError = null;
@@ -415,6 +459,8 @@ function reset() {
     capture?.getTracks().forEach(t => t.stop()); capture = null;
     for (const source of sourceStreams) source.getTracks().forEach(t => t.stop()); sourceStreams = [];
     videoTiles.forEach(video => { video.srcObject = null; video.remove(); }); videoTiles.clear();
+    videoLabels.forEach(label => label.remove()); videoLabels.clear();
+    videoBackdrops.forEach(backdrop => { backdrop.srcObject = null; backdrop.remove(); }); videoBackdrops.clear();
     voiceStream?.getTracks().forEach(t => t.stop()); voiceStream = null; voiceEnabled = false;
     el('shareAudioOut').srcObject = null; el('shareAudio').textContent = 'Join voice'; el('shareAudio').setAttribute('aria-pressed','false');
     el('shareWaiting').hidden = false;
@@ -489,19 +535,36 @@ function refreshParticipants() {
     row.append(details,mute,remove); list.append(row);
   }
 }
+function rememberParticipantProfile(peerId, profile) {
+  if (typeof peerId !== 'string' || !profile
+    || typeof profile.name !== 'string'
+    || typeof profile.email !== 'string'
+    || typeof profile.mobile !== 'string') return false;
+  const safeProfile = {
+    name: profile.name.slice(0, 100),
+    email: profile.email.slice(0, 254),
+    mobile: profile.mobile.slice(0, 20)
+  };
+  participantProfiles.set(peerId, safeProfile);
+  for (const [key, video] of videoTiles) {
+    if (video.dataset.participant !== peerId) continue;
+    const label = videoLabels.get(key);
+    if (label) label.textContent = safeProfile.name;
+  }
+  refreshParticipants();
+  return true;
+}
 function bindConnection(conn) {
   connections.add(conn);
   conn.on('data', data => {
     if (isHost && data?.type === 'guest-profile') {
-      const profile = data.profile;
-      if (profile && typeof profile.name === 'string' && typeof profile.email === 'string' && typeof profile.mobile === 'string') {
-        participantProfiles.set(conn.peer, {
-          name: profile.name.slice(0, 100),
-          email: profile.email.slice(0, 254),
-          mobile: profile.mobile.slice(0, 20)
-        });
-        refreshParticipants();
-      }
+      if (!rememberParticipantProfile(conn.peer, data.profile)) return;
+      const profileMessage = {type:'participant-profile', peerId:conn.peer, profile:participantProfiles.get(conn.peer)};
+      for (const participant of connections) if (participant.open) participant.send(profileMessage);
+      return;
+    }
+    if (!isHost && data?.type === 'participant-profile') {
+      rememberParticipantProfile(data.peerId, data.profile);
       return;
     }
     if (data?.type === 'host-remove') { reset(); message('The host removed you from the meeting.'); }
@@ -549,13 +612,18 @@ el('shareStart').onclick = async () => {
     if (!isAdmin(data.user)) throw Error('Sign in with the admin account before starting a meeting.');
     currentUser = data.user;
     updateAdminUi();
-    if (navigator.mediaDevices?.getDisplayMedia) {
-      try {
-        capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-      } catch (err) {
-        if (err.name === 'NotAllowedError' || err.name === 'AbortError') throw err;
-        capture = null;
-      }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      throw Error('This browser cannot share a screen. Start the meeting in a browser that supports screen capture; guests can join from phones.');
+    }
+    try {
+      capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    } catch (err) {
+      throw Error(err.name === 'NotAllowedError' || err.name === 'AbortError'
+        ? 'Screen capture was cancelled. Allow screen sharing and try again.'
+        : `Could not start screen capture: ${err.message}`);
+    }
+    if (!capture.getVideoTracks().some(track => track.readyState === 'live')) {
+      throw Error('The browser did not provide a live screen video. Allow screen sharing and try again.');
     }
     const Peer = await loadPeer();
     if (!dialog.open) { reset(); return; }
@@ -578,9 +646,8 @@ el('shareStart').onclick = async () => {
         live(); active = true; isHost = true;
         updateAdminUi();
         if (capture) showStream(capture, 'screen');
-        const url = new URL(location.href); url.searchParams.set('share', code);
-        el('shareInvite').value = url.toString();
-        message(capture ? (capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.') : 'Mobile session ready. Share this link, then tap Join voice to talk.');
+        el('shareInvite').value = meetingInviteLink(code);
+        message(capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.');
       } catch (err) {
         reset();
         message('Could not create an authorized meeting: ' + err.message);
@@ -589,6 +656,11 @@ el('shareStart').onclick = async () => {
     p.on('connection', conn => {
       bindConnection(conn);
       conn.on('open', () => {
+        if (isHost) {
+          for (const [peerId, profile] of participantProfiles) {
+            conn.send({type:'participant-profile', peerId, profile});
+          }
+        }
         if (!capture && voiceStream) trackCall(p.call(conn.peer, voiceStream, {metadata:{kind:'voice'}}), false);
         if (capture) {
           trackCall(p.call(conn.peer, capture, {metadata:{kind:'screen'}}), false);
@@ -633,6 +705,7 @@ el('shareJoinForm').onsubmit = async e => {
     if (meetingError) throw meetingError;
     const meeting = meetings?.[0];
     if (!meeting) throw Error('Meeting not found or its invite has expired.');
+    localGuestProfile = profile;
     const Peer = await loadPeer();
     if (!dialog.open) { reset(); return; }
     const p = createPeer(Peer);
@@ -647,7 +720,14 @@ el('shareJoinForm').onsubmit = async e => {
       conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
     });
 
-  } catch (err) { reset(); message(err.message); }
+  } catch (err) {
+    reset();
+    const missingGuestRpc = err.code === 'PGRST202'
+      || /register_screen_share_guest.*schema cache/i.test(err.message || '');
+    message(missingGuestRpc
+      ? 'Supabase is missing the guest-registration function. Run the latest guest-registration and replay migration in SQL Editor, then run: NOTIFY pgrst, \'reload schema\';'
+      : err.message);
+  }
 };
 el('shareCopy').onclick = async () => {
   try { await navigator.clipboard.writeText(el('shareInvite').value); message('Invite copied.'); }
@@ -656,27 +736,37 @@ el('shareCopy').onclick = async () => {
 const pageUrl = new URL(location.href);
 const replayInvite = pageUrl.searchParams.get('replay');
 const invite = pageUrl.searchParams.get('share');
-if (replayInvite) {
-  dialog.showModal();
-  openReplay(replayInvite);
-} else if (invite) {
+if (invite) {
   el('shareCode').value = invite;
   dialog.showModal();
+} else if (replayInvite) {
+  dialog.showModal();
+  openReplay(replayInvite);
 }
 
 const stage = el('shareStage');
 const viewer = dialog.querySelector('.share-shell');
 let theater = false;
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
 function exitViewer() {
   theater = false;
-  dialog.classList.remove('share-theater');
-  if (document.fullscreenElement === viewer) document.exitFullscreen().catch(() => {});
+  dialog.classList.remove('share-theater', 'share-viewer-open');
+  document.documentElement.classList.remove('share-viewer-open');
+  document.body.classList.remove('share-viewer-open');
+  if (fullscreenElement() === viewer) {
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else document.webkitExitFullscreen?.();
+  }
   try { screen.orientation?.unlock?.(); } catch {}
   el('shareFullscreen').textContent = 'Fullscreen / landscape';
 }
 async function enterViewer() {
   theater = true;
-  dialog.classList.add('share-theater');
+  dialog.classList.add('share-theater', 'share-viewer-open');
+  document.documentElement.classList.add('share-viewer-open');
+  document.body.classList.add('share-viewer-open');
   try {
     if (viewer.requestFullscreen) await viewer.requestFullscreen();
     else if (viewer.webkitRequestFullscreen) viewer.webkitRequestFullscreen();
@@ -687,12 +777,11 @@ async function enterViewer() {
   el('shareFullscreen').textContent = 'Exit fullscreen view';
 }
 el('shareFullscreen').onclick = () => theater ? exitViewer() : enterViewer();
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && theater) exitViewer();
-});
-document.addEventListener('webkitfullscreenchange', () => {
-  if (!document.webkitFullscreenElement && theater) exitViewer();
-});
+const handleFullscreenChange = () => {
+  if (!fullscreenElement() && theater) exitViewer();
+};
+document.addEventListener('fullscreenchange', handleFullscreenChange);
+document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 
 el('shareAudio').onclick = async () => {
   if (!peer || !active) { message('Join a session before enabling voice.'); return; }

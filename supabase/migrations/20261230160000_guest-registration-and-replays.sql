@@ -163,3 +163,5 @@ grant execute on function public.save_screen_share_replay(text, text, bigint) to
 grant execute on function public.list_screen_share_replays() to authenticated;
 grant execute on function public.delete_screen_share_replay(text) to authenticated;
 grant execute on function public.register_screen_share_guest(text, text, text, text, boolean) to anon, authenticated;
+
+notify pgrst, 'reload schema';
