@@ -2846,6 +2846,8 @@ html.share-viewer-open,html.share-viewer-open body{overflow:hidden!important;ove
 .admin-replay-heading h2{margin:0;font-size:16px;overflow-wrap:anywhere}
 .admin-replay-heading p,.admin-replay-size{margin:4px 0 0;color:var(--muted);font-size:11px}
 .admin-replay-url{margin-top:12px;font-size:12px}
+.admin-download-link{display:grid;gap:6px;margin-top:12px;color:var(--muted);font-size:11px}
+.admin-download-link .admin-replay-url{margin-top:0}
 .admin-replay-size{margin-top:6px}
 .admin-delete-button{background:#f6e3dd!important;color:#762a19!important}
 .admin-open-replay{display:inline-flex;align-items:center}

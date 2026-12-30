@@ -55,6 +55,9 @@ function createReplayRow(client, replay) {
     || replay.object_path !== `${replay.replay_code}.webm`) return null;
 
   const url = replayLink(replay.replay_code);
+  const {data: {publicUrl: downloadUrl}} = client.storage
+    .from(REPLAY_BUCKET)
+    .getPublicUrl(replay.object_path, {download: true});
   const row = document.createElement('article');
   row.className = 'admin-replay-item';
 
@@ -76,6 +79,17 @@ function createReplayRow(client, replay) {
   replayUrl.value = url;
   replayUrl.setAttribute('aria-label', `Replay link for ${replay.title}`);
 
+  const downloadUrlInput = document.createElement('input');
+  downloadUrlInput.className = 'admin-replay-url';
+  downloadUrlInput.type = 'url';
+  downloadUrlInput.readOnly = true;
+  downloadUrlInput.value = downloadUrl;
+  downloadUrlInput.setAttribute('aria-label', `Download link for ${replay.title}`);
+
+  const downloadLink = document.createElement('label');
+  downloadLink.className = 'admin-download-link';
+  downloadLink.append('Direct download link', downloadUrlInput);
+
   const size = document.createElement('p');
   size.className = 'admin-replay-size';
   size.textContent = formatSize(replay.size_bytes);
@@ -94,6 +108,20 @@ function createReplayRow(client, replay) {
       replayUrl.focus();
       replayUrl.select();
       setStatus('Could not copy automatically. The link is selected; copy it manually.');
+    }
+  };
+
+  const copyDownload = document.createElement('button');
+  copyDownload.type = 'button';
+  copyDownload.textContent = 'Copy download link';
+  copyDownload.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(downloadUrl);
+      setStatus('Download link copied.');
+    } catch {
+      downloadUrlInput.focus();
+      downloadUrlInput.select();
+      setStatus('Could not copy automatically. The download link is selected; copy it manually.');
     }
   };
 
@@ -152,8 +180,8 @@ function createReplayRow(client, replay) {
   open.className = 'admin-open-replay';
   open.textContent = 'Open replay';
 
-  actions.append(open, copy, download, remove);
-  row.append(heading, replayUrl, size, actions);
+  actions.append(open, copy, copyDownload, download, remove);
+  row.append(heading, replayUrl, downloadLink, size, actions);
   return row;
 }
 
