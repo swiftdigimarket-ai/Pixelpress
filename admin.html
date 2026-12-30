@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f2f0e9">
+  <title>Admin panel — PixelPress</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="admin-page">
+  <div class="noise" aria-hidden="true"></div>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="PixelPress home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor"/>
+          <rect x="13" y="3" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="3" y="13" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="13" y="13" width="8" height="8" rx="2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span>PixelPress</span>
+    </a>
+    <a class="admin-back-link" href="/">Back to PixelPress</a>
+  </header>
+
+  <main class="admin-main">
+    <section class="admin-panel" aria-labelledby="adminTitle">
+      <div class="admin-panel-heading">
+        <p class="section-kicker">Private management</p>
+        <h1 id="adminTitle">Meeting replays</h1>
+        <p>Sign in with the designated admin account to view, copy, download, or delete saved recordings.</p>
+      </div>
+
+      <form id="adminSignInForm" class="admin-sign-in">
+        <label for="adminEmail">Admin email</label>
+        <input id="adminEmail" type="email" autocomplete="username" required>
+        <label for="adminPassword">Password</label>
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+        <button type="submit">Sign in</button>
+      </form>
+
+      <section id="adminWorkspace" class="admin-workspace" hidden aria-label="Replay management">
+        <div class="admin-toolbar">
+          <p id="adminAccount"></p>
+          <div>
+            <button id="adminRefresh" type="button">Refresh</button>
+            <button id="adminSignOut" type="button">Sign out</button>
+          </div>
+        </div>
+        <div id="adminReplayList" class="admin-replay-list"></div>
+      </section>
+
+      <p id="adminStatus" class="admin-status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <footer class="site-footer admin-footer">
+    <a class="brand small" href="/" aria-label="PixelPress home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor"/>
+          <rect x="13" y="3" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="3" y="13" width="8" height="8" rx="2" fill="currentColor" opacity=".35"/>
+          <rect x="13" y="13" width="8" height="8" rx="2" fill="currentColor"/>
+        </svg>
+      </span>
+      <span>PixelPress</span>
+    </a>
+    <p>Replay management is restricted to the designated admin.</p>
+  </footer>
+  <script type="module" src="/admin.js"></script>
+</body>
+</html>
