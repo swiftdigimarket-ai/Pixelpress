@@ -461,12 +461,23 @@
 <dialog id="shareDialog" class="share-dialog" aria-labelledby="shareTitle">
   <div class="share-shell">
     <div class="share-heading"><div><p class="section-kicker">Live workspace</p><h2 id="shareTitle">Share Screen</h2></div><button id="shareClose" class="share-close" type="button" aria-label="Close">×</button></div>
-    <p class="share-description">Present your screen or join a teammate's live session.</p>
-    <div class="share-actions"><button id="shareStart" type="button">Start sharing</button></div>
+    <p class="share-description">The admin starts meetings. Guests can join with an invite code.</p>
+    <div class="share-admin">
+      <button id="shareAdminToggle" type="button" aria-expanded="false">Admin sign in</button>
+      <form id="shareAdminForm" hidden>
+        <label for="shareAdminEmail">Admin email</label>
+        <input id="shareAdminEmail" type="email" autocomplete="username" required>
+        <label for="shareAdminPassword">Password</label>
+        <input id="shareAdminPassword" type="password" autocomplete="current-password" required>
+        <button type="submit">Sign in</button>
+      </form>
+      <button id="shareAdminLogout" type="button" hidden>Sign out</button>
+    </div>
+    <div class="share-actions"><button id="shareStart" type="button" hidden>Start sharing</button></div>
     <form id="shareJoinForm"><label for="shareCode">Meeting code</label><div class="share-join"><input id="shareCode" placeholder="Paste meeting code" required autocomplete="off"><button type="submit">Join</button></div></form>
-    <div id="shareLive" hidden><label for="shareInvite">Invite link</label><div class="share-join"><input id="shareInvite" readonly><button id="shareCopy" type="button">Copy</button></div><div class="share-stage" id="shareStage"><span id="shareWaiting">Waiting for a screen…</span></div><div class="share-controls"><button id="shareMenuToggle" type="button" aria-expanded="false">☰ Controls</button><div id="shareMenu" class="share-menu" hidden><button id="shareCamera" type="button" aria-pressed="false">Share camera</button><button id="shareDeviceScreen" type="button">Share device screen</button><button id="shareFullscreen" type="button">Fullscreen / landscape</button><button id="shareAudio" type="button" aria-pressed="false">Join voice</button><div id="shareParticipants"></div></div></div><audio id="shareAudioOut" autoplay playsinline></audio><button id="shareLeave" type="button">End session</button></div>
+    <div id="shareLive" hidden><label for="shareInvite">Invite link</label><div class="share-join"><input id="shareInvite" readonly><button id="shareCopy" type="button">Copy</button></div><div class="share-stage" id="shareStage"><span id="shareWaiting">Waiting for a screen…</span></div><div class="share-controls"><button id="shareMenuToggle" type="button" aria-expanded="false">☰ Controls</button><div id="shareMenu" class="share-menu" hidden><button id="shareCamera" type="button" aria-pressed="false">Share camera</button><button id="shareDeviceScreen" type="button" hidden>Share device screen</button><button id="shareFullscreen" type="button">Fullscreen / landscape</button><button id="shareAudio" type="button" aria-pressed="false">Join voice</button><div id="shareParticipants"></div></div></div><audio id="shareAudioOut" autoplay playsinline></audio><button id="shareLeave" type="button">Leave meeting</button></div>
     <p id="shareStatus" role="status"></p>
-    <p class="share-footnote">Screen and available tab audio can be shared from the browser picker. Mobile devices can join to view and talk. Session signaling uses PeerJS Cloud.</p>
+    <p class="share-footnote">Meeting invites are private links. Guests can view and join voice; only the admin can start a meeting and share a screen.</p>
   </div>
 </dialog>
 <script type="module" src="share.js"></script>

@@ -3,6 +3,106 @@ const dialog = el('shareDialog');
 let peer, capture, connections = new Set(), calls = new Set(), active = false, isHost = false;
 let library, voiceStream, voiceEnabled = false, sourceStreams = [];
 let cameraStarting = false;
+let supabase, supabaseLoad, currentUser, activeMeetingCode, adminFormOpen = false;
+const ADMIN_EMAIL = 'makwana@gmail.com';
+function isAdmin(user = currentUser) {
+  return user?.app_metadata?.role === 'admin' && user.email?.toLowerCase() === ADMIN_EMAIL;
+}
+async function ensureSupabase() {
+  if (supabase) return supabase;
+  if (!supabaseLoad) {
+    supabaseLoad = (async () => {
+      const response = await fetch('/api/share-config', {cache:'no-store'});
+      let config;
+      try { config = await response.json(); }
+      catch { throw Error('Meeting service configuration is unavailable.'); }
+      if (!response.ok) throw Error(config.error || 'Meeting service configuration is unavailable.');
+      if (!config.url || !config.anonKey) throw Error('Meeting service configuration is incomplete.');
+      const {createClient} = await import('https://esm.sh/@supabase/supabase-js@2');
+      return createClient(config.url, config.anonKey);
+    })();
+  }
+  try {
+    supabase = await supabaseLoad;
+    return supabase;
+  } catch (err) {
+    supabaseLoad = null;
+    throw err;
+  }
+}
+function updateAdminUi() {
+  const admin = isAdmin();
+  el('shareStart').hidden = !admin || active;
+  el('shareAdminToggle').hidden = admin;
+  el('shareAdminToggle').textContent = adminFormOpen ? 'Cancel admin sign in' : 'Admin sign in';
+  el('shareAdminToggle').setAttribute('aria-expanded', String(adminFormOpen));
+  el('shareAdminForm').hidden = admin || !adminFormOpen;
+  el('shareAdminLogout').hidden = !admin;
+  el('shareAdminLogout').disabled = active && isHost;
+  el('shareDeviceScreen').hidden = !isHost;
+}
+async function initializeAdminAuth() {
+  const client = await ensureSupabase();
+  const {data, error} = await client.auth.getSession();
+  if (error) throw error;
+  currentUser = data.session?.user || null;
+  updateAdminUi();
+  client.auth.onAuthStateChange((_event, session) => {
+    currentUser = session?.user || null;
+    updateAdminUi();
+  });
+}
+el('shareAdminToggle').onclick = () => {
+  adminFormOpen = !adminFormOpen;
+  updateAdminUi();
+};
+el('shareAdminForm').onsubmit = async event => {
+  event.preventDefault();
+  const button = el('shareAdminForm').querySelector('button[type="submit"]');
+  button.disabled = true;
+  try {
+    const client = await ensureSupabase();
+    const {data, error} = await client.auth.signInWithPassword({
+      email: el('shareAdminEmail').value.trim(),
+      password: el('shareAdminPassword').value
+    });
+    if (error) throw error;
+    if (!isAdmin(data.user)) {
+      const {error: signOutError} = await client.auth.signOut();
+      if (signOutError) throw signOutError;
+      currentUser = null;
+      throw Error('This account is not authorized to host meetings.');
+    }
+    currentUser = data.user;
+    adminFormOpen = false;
+    el('shareAdminForm').reset();
+    updateAdminUi();
+    message('Admin signed in. You can now start a meeting.');
+  } catch (err) {
+    message(err.message || 'Could not sign in as admin.');
+  } finally {
+    button.disabled = false;
+  }
+};
+el('shareAdminLogout').onclick = async () => {
+  if (active && isHost) return;
+  try {
+    const client = await ensureSupabase();
+    const {error} = await client.auth.signOut();
+    if (error) throw error;
+    currentUser = null;
+    updateAdminUi();
+    message('Admin signed out.');
+  } catch (err) {
+    message(err.message || 'Could not sign out.');
+  }
+};
+initializeAdminAuth().catch(err => message('Meeting service unavailable: ' + err.message));
+function createMeetingCode() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
 function loadPeer() {
   if (window.Peer) return Promise.resolve(window.Peer);
   if (!library) library = new Promise((resolve,reject) => {
@@ -50,6 +150,8 @@ function showStream(stream, kind = 'camera', participantId = '') {
 }
 function reset() {
   exitViewer();
+  const meetingCode = activeMeetingCode;
+  activeMeetingCode = null;
   active = false;
   isHost = false;
   for (const call of calls) call.close();
@@ -64,15 +166,23 @@ function reset() {
   el('shareWaiting').hidden = false;
   el('shareLive').hidden = true;
   el('shareJoinForm').hidden = false;
-  el('shareStart').hidden = false;
   el('shareStart').disabled = false;
   el('shareJoinForm').querySelector('button').disabled = false;
+  updateAdminUi();
+  if (meetingCode && supabase) {
+    supabase.rpc('close_screen_share_meeting', {p_code: meetingCode})
+      .then(({error}) => {
+        if (error) message('Meeting closed locally, but its invite could not be revoked: ' + error.message);
+      })
+      .catch(err => message('Meeting closed locally, but its invite could not be revoked: ' + err.message));
+  }
 }
 function createPeer(Peer) {
   const p = new Peer();
   peer = p;
   p.on('error', err => { message('Connection issue: ' + err.message + '. Keep the host session open and retry joining.'); });
   p.on('call', call => {
+    if (isHost && call.metadata?.kind === 'screen') { call.close(); return; }
     call.answer(voiceStream || undefined);
     trackCall(call, false, (remote) => {
       if (!isHost || call.metadata?.kind !== 'camera' || !remote.getVideoTracks().some(track => track.readyState === 'live')) return;
@@ -116,6 +226,7 @@ function live() {
   el('shareLive').hidden = false;
   el('shareJoinForm').hidden = true;
   el('shareStart').hidden = true;
+  updateAdminUi();
 }
 function trackCall(call, viewer, onStream) {
   calls.add(call);
@@ -138,6 +249,12 @@ el('shareStart').onclick = async () => {
   message('');
   el('shareStart').disabled = true;
   try {
+    const client = await ensureSupabase();
+    const {data, error} = await client.auth.getUser();
+    if (error) throw error;
+    if (!isAdmin(data.user)) throw Error('Sign in with the admin account before starting a meeting.');
+    currentUser = data.user;
+    updateAdminUi();
     if (navigator.mediaDevices?.getDisplayMedia) {
       try {
         capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -149,12 +266,25 @@ el('shareStart').onclick = async () => {
     const Peer = await loadPeer();
     if (!dialog.open) { reset(); return; }
     const p = createPeer(Peer);
-    p.on('open', id => {
-      live(); active = true; isHost = true;
-      if (capture) showStream(capture, 'screen');
-      const url = new URL(location.href); url.searchParams.set('share', id);
-      el('shareInvite').value = url.toString();
-      message(capture ? (capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.') : 'Mobile session ready. Share this link, then tap Join voice to talk.');
+    p.on('open', async id => {
+      const code = createMeetingCode();
+      activeMeetingCode = code;
+      try {
+        const {error: meetingError} = await client.rpc('create_screen_share_meeting', {
+          p_code: code, p_peer_id: id
+        });
+        if (meetingError) throw meetingError;
+        if (!dialog.open) { reset(); return; }
+        live(); active = true; isHost = true;
+        updateAdminUi();
+        if (capture) showStream(capture, 'screen');
+        const url = new URL(location.href); url.searchParams.set('share', code);
+        el('shareInvite').value = url.toString();
+        message(capture ? (capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.') : 'Mobile session ready. Share this link, then tap Join voice to talk.');
+      } catch (err) {
+        reset();
+        message('Could not create an authorized meeting: ' + err.message);
+      }
     });
     p.on('connection', conn => {
       bindConnection(conn);
@@ -180,14 +310,21 @@ el('shareJoinForm').onsubmit = async e => {
   e.preventDefault(); message('');
   let code = el('shareCode').value.trim();
   try { if (/^https?:\/\//i.test(code)) code = new URL(code).searchParams.get('share') || ''; } catch { code = ''; }
-  if (!code) { message('Enter a meeting code or invite link.'); return; }
+  if (!/^[0-9a-f]{48}$/i.test(code)) { message('Enter a valid meeting code or invite link.'); return; }
   el('shareJoinForm').querySelector('button').disabled = true;
   try {
+    const client = await ensureSupabase();
+    const {data:meetings, error:meetingError} = await client.rpc('resolve_screen_share_meeting', {
+      p_code: code.toLowerCase()
+    });
+    if (meetingError) throw meetingError;
+    const meeting = meetings?.[0];
+    if (!meeting) throw Error('Meeting not found or its invite has expired.');
     const Peer = await loadPeer();
     if (!dialog.open) { reset(); return; }
     const p = createPeer(Peer);
     p.on('open', () => {
-      const conn = p.connect(code); bindConnection(conn);
+      const conn = p.connect(meeting.peer_id); bindConnection(conn);
       conn.on('open', () => { active = true; isHost = false; live(); el('shareInvite').value = location.href; message('Connected. Waiting for screen…'); });
       conn.on('error', err => { reset(); message(err.message); });
       conn.on('close', () => { if(active) { reset(); message('Session disconnected.'); } });
@@ -259,6 +396,7 @@ el('shareAudio').onclick = async () => {
 
 async function shareSource(kind) {
   if (!peer || !active) { message('Start or join a session first.'); return; }
+  if (kind === 'screen' && !isHost) { message('Only the meeting host can share a screen.'); return; }
   if (kind === 'camera') {
     const current = sourceStreams.find(stream => stream.getVideoTracks().some(track => track.readyState === 'live'));
     if (current) { current.getTracks().forEach(track => track.stop()); sourceStreams = sourceStreams.filter(stream => stream !== current); el('shareCamera').textContent = 'Share camera'; el('shareCamera').setAttribute('aria-pressed','false'); message('Camera turned off.'); return; }
