@@ -43,9 +43,9 @@ function updateAdminUi() {
   el('shareAdminToggle').setAttribute('aria-expanded', String(adminFormOpen));
   el('shareAdminForm').hidden = admin || replayMode || !adminFormOpen;
   el('shareAdminLogout').hidden = !admin || replayMode;
+  el('shareAdminPanelLink').hidden = !admin || replayMode;
   el('shareAdminLogout').disabled = active && isHost;
   el('shareDeviceScreen').hidden = !isHost;
-  el('shareReplayPanel').hidden = !admin || replayMode;
 }
 async function initializeAdminAuth() {
   const client = await ensureSupabase();
@@ -53,11 +53,9 @@ async function initializeAdminAuth() {
   if (error) throw error;
   currentUser = data.session?.user || null;
   updateAdminUi();
-  if (isAdmin()) loadReplayLibrary().catch(err => message('Could not load saved replays: ' + err.message));
   client.auth.onAuthStateChange((_event, session) => {
     currentUser = session?.user || null;
     updateAdminUi();
-    if (isAdmin()) loadReplayLibrary().catch(err => message('Could not load saved replays: ' + err.message));
   });
 }
 el('shareAdminToggle').onclick = () => {
@@ -86,7 +84,6 @@ el('shareAdminForm').onsubmit = async event => {
     el('shareAdminForm').reset();
     updateAdminUi();
     message('Admin signed in. You can now start a meeting.');
-    loadReplayLibrary().catch(err => message('Admin signed in, but saved replays could not be loaded: ' + err.message));
   } catch (err) {
     message(err.message || 'Could not sign in as admin.');
   } finally {
@@ -101,7 +98,6 @@ el('shareAdminLogout').onclick = async () => {
     if (error) throw error;
     currentUser = null;
     updateAdminUi();
-    el('shareReplayList').replaceChildren();
     message('Admin signed out.');
   } catch (err) {
     message(err.message || 'Could not sign out.');
@@ -120,81 +116,6 @@ function meetingInviteLink(code) {
   url.searchParams.set('share', code);
   return url.toString();
 }
-function replayLink(code) {
-  const url = new URL(location.href);
-  url.search = '';
-  url.hash = '';
-  url.searchParams.set('replay', code);
-  return url.toString();
-}
-async function loadReplayLibrary() {
-  if (!isAdmin()) return;
-  const client = await ensureSupabase();
-  const {data, error} = await client.rpc('list_screen_share_replays');
-  if (error) throw error;
-  const list = el('shareReplayList');
-  list.replaceChildren();
-  for (const replay of data || []) {
-    if (!/^[0-9a-f]{48}$/i.test(replay.replay_code)) continue;
-    const row = document.createElement('div');
-    row.className = 'share-replay-item';
-    const link = document.createElement('a');
-    link.href = replayLink(replay.replay_code);
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = `${replay.title} · ${new Date(replay.created_at).toLocaleString()}`;
-    const controls = document.createElement('div');
-    const copy = document.createElement('button');
-    copy.type = 'button';
-    copy.textContent = 'Copy link';
-    copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(link.href);
-        message('Replay link copied. Anyone with this link can watch.');
-      } catch (err) {
-        message('Could not copy the replay link: ' + err.message);
-      }
-    };
-    const remove = document.createElement('button');
-    remove.type = 'button';
-    remove.textContent = 'Delete';
-    remove.onclick = async () => {
-      if (!window.confirm('Delete this recording permanently?')) return;
-      remove.disabled = true;
-      try {
-        const {error: storageError} = await client.storage.from(REPLAY_BUCKET).remove([replay.object_path]);
-        if (storageError) throw storageError;
-        const {error: deleteError} = await client.rpc('delete_screen_share_replay', {
-          p_replay_code: replay.replay_code
-        });
-        if (deleteError) throw deleteError;
-        await loadReplayLibrary();
-        message('Replay deleted.');
-      } catch (err) {
-        remove.disabled = false;
-        message('Could not delete the replay: ' + err.message);
-      }
-    };
-    controls.append(copy, remove);
-    row.append(link, controls);
-    list.append(row);
-  }
-  if (!list.childElementCount) {
-    const empty = document.createElement('p');
-    empty.textContent = 'No saved meeting replays yet.';
-    list.append(empty);
-  }
-}
-el('shareCopyLatestReplay').onclick = async () => {
-  try {
-    await navigator.clipboard.writeText(el('shareLatestReplayLink').value);
-    message('Replay link copied. Anyone with this link can watch.');
-  } catch (err) {
-    el('shareLatestReplayLink').focus();
-    el('shareLatestReplayLink').select();
-    message('Could not copy automatically. The replay link is selected; copy it manually.');
-  }
-};
 async function openReplay(code) {
   replayMode = true;
   el('shareDescription').textContent = 'Watch the saved meeting video.';
@@ -203,7 +124,6 @@ async function openReplay(code) {
   el('shareAdminLogout').hidden = true;
   el('shareStart').hidden = true;
   el('shareJoinForm').hidden = true;
-  el('shareReplayPanel').hidden = true;
   el('shareLive').hidden = true;
   el('shareReplayPlayer').hidden = false;
   el('shareTitle').textContent = 'Meeting Replay';
@@ -373,11 +293,7 @@ async function startRecording(stream) {
       finishRecordingAndSave()
         .then(replay => {
           if (!replay) return;
-          el('shareLatestReplayLink').value = replay.link;
-          el('shareLatestReplay').hidden = false;
-          message(replay.libraryError
-            ? 'Screen replay saved, but the library could not refresh: ' + replay.libraryError
-            : 'Screen replay saved. Copy its link from the Share Screen panel.');
+          message('Screen replay saved. Manage its link and download from the Admin panel.');
         })
         .catch(err => message('Screen recording ended, but its replay could not be saved: ' + err.message));
     }, {once:true}));
@@ -426,10 +342,7 @@ function finishRecordingAndSave() {
         if (cleanupError) throw Error(`${saveError.message}; uploaded file cleanup also failed: ${cleanupError.message}`);
         throw saveError;
       }
-      const result = {link:replayLink(replayCode), libraryError:null};
-      try { await loadReplayLibrary(); }
-      catch (err) { result.libraryError = err.message; }
-      return result;
+      return true;
     } finally {
       recordingChunks = [];
       recordingBytes = 0;
@@ -484,13 +397,7 @@ function reset() {
       }
     }
     if (recordingError) message('Meeting ended, but its replay could not be saved: ' + recordingError.message);
-    else if (savedReplay) {
-      el('shareLatestReplayLink').value = savedReplay.link;
-      el('shareLatestReplay').hidden = false;
-      message(savedReplay.libraryError
-        ? 'Replay saved, but the library could not refresh: ' + savedReplay.libraryError
-        : 'Replay saved. Copy the link below to share it.');
-    }
+    else if (savedReplay) message('Replay saved. Manage links and downloads from the Admin panel.');
   })().finally(() => { resetPromise = null; });
   return resetPromise;
 }
