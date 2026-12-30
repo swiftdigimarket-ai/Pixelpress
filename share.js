@@ -113,6 +113,13 @@ function createMeetingCode() {
   crypto.getRandomValues(bytes);
   return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
+function meetingInviteLink(code) {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('share', code);
+  return url.toString();
+}
 function replayLink(code) {
   const url = new URL(location.href);
   url.search = '';
@@ -605,13 +612,18 @@ el('shareStart').onclick = async () => {
     if (!isAdmin(data.user)) throw Error('Sign in with the admin account before starting a meeting.');
     currentUser = data.user;
     updateAdminUi();
-    if (navigator.mediaDevices?.getDisplayMedia) {
-      try {
-        capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-      } catch (err) {
-        if (err.name === 'NotAllowedError' || err.name === 'AbortError') throw err;
-        capture = null;
-      }
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      throw Error('This browser cannot share a screen. Start the meeting in a browser that supports screen capture; guests can join from phones.');
+    }
+    try {
+      capture = await navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30,max:60}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    } catch (err) {
+      throw Error(err.name === 'NotAllowedError' || err.name === 'AbortError'
+        ? 'Screen capture was cancelled. Allow screen sharing and try again.'
+        : `Could not start screen capture: ${err.message}`);
+    }
+    if (!capture.getVideoTracks().some(track => track.readyState === 'live')) {
+      throw Error('The browser did not provide a live screen video. Allow screen sharing and try again.');
     }
     const Peer = await loadPeer();
     if (!dialog.open) { reset(); return; }
@@ -634,9 +646,8 @@ el('shareStart').onclick = async () => {
         live(); active = true; isHost = true;
         updateAdminUi();
         if (capture) showStream(capture, 'screen');
-        const url = new URL(location.href); url.searchParams.set('share', code);
-        el('shareInvite').value = url.toString();
-        message(capture ? (capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.') : 'Mobile session ready. Share this link, then tap Join voice to talk.');
+        el('shareInvite').value = meetingInviteLink(code);
+        message(capture.getAudioTracks().length ? 'Screen and tab audio ready. Share this invite link.' : 'Screen ready. Share this invite link.');
       } catch (err) {
         reset();
         message('Could not create an authorized meeting: ' + err.message);
@@ -725,12 +736,12 @@ el('shareCopy').onclick = async () => {
 const pageUrl = new URL(location.href);
 const replayInvite = pageUrl.searchParams.get('replay');
 const invite = pageUrl.searchParams.get('share');
-if (replayInvite) {
-  dialog.showModal();
-  openReplay(replayInvite);
-} else if (invite) {
+if (invite) {
   el('shareCode').value = invite;
   dialog.showModal();
+} else if (replayInvite) {
+  dialog.showModal();
+  openReplay(replayInvite);
 }
 
 const stage = el('shareStage');

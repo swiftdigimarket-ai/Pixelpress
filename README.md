@@ -5,6 +5,8 @@ Smaller files. Bigger canvas.
 
 Screen sharing uses PeerJS Cloud for WebRTC signaling and Supabase Auth/Postgres to authorize meeting hosts and guest invites. Guests enter their name, email, and mobile number before joining; these details are shown to the host during that live session and are not stored. Each guest must consent to recording before joining.
 
+The host must start meetings in a browser that supports screen capture. Guests can join from phones using the meeting invite. A replay link is for watching a past recording and is not a meeting invite.
+
 When the host shares a screen, the browser records the shared screen and available audio, then uploads a WebM replay to Supabase Storage when recording ends. Replays are unlisted: anyone with a replay link can watch. Replays remain until the admin deletes them from the Share Screen panel. The upload limit is 50 MB per replay; short sessions are recommended on the Supabase Free plan.
 
 Before deploying:
