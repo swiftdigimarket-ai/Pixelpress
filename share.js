@@ -4,7 +4,10 @@ let peer, capture, connections = new Set(), calls = new Set(), active = false, i
 let library, voiceStream, voiceEnabled = false, sourceStreams = [];
 let cameraStarting = false;
 let supabase, supabaseLoad, currentUser, activeMeetingCode, adminFormOpen = false;
-function isAdmin(user = currentUser) { return user?.app_metadata?.role === 'admin'; }
+const ADMIN_EMAIL = 'makwana@gmail.com';
+function isAdmin(user = currentUser) {
+  return user?.app_metadata?.role === 'admin' && user.email?.toLowerCase() === ADMIN_EMAIL;
+}
 async function ensureSupabase() {
   if (supabase) return supabase;
   if (!supabaseLoad) {

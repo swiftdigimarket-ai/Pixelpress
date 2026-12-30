@@ -18,7 +18,8 @@ set search_path = ''
 as $$
 begin
   if auth.uid() is null
-    or (auth.jwt() -> 'app_metadata' ->> 'role') is distinct from 'admin' then
+    or (auth.jwt() -> 'app_metadata' ->> 'role') is distinct from 'admin'
+    or lower(auth.jwt() ->> 'email') is distinct from 'makwana@gmail.com' then
     raise exception 'Admin authorization required' using errcode = '42501';
   end if;
 
@@ -35,7 +36,8 @@ set search_path = ''
 as $$
 begin
   if auth.uid() is null
-    or (auth.jwt() -> 'app_metadata' ->> 'role') is distinct from 'admin' then
+    or (auth.jwt() -> 'app_metadata' ->> 'role') is distinct from 'admin'
+    or lower(auth.jwt() ->> 'email') is distinct from 'makwana@gmail.com' then
     raise exception 'Admin authorization required' using errcode = '42501';
   end if;
 
