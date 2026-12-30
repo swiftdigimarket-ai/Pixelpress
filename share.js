@@ -230,6 +230,7 @@ function loadPeer() {
 function message(text) { el('shareStatus').textContent = text; }
 const videoTiles = new Map();
 const videoLabels = new Map();
+const videoBackdrops = new Map();
 function refreshStageLayout() {
   const stage = el('shareStage');
   const cameras = [...videoTiles.values()].filter(video => video.dataset.kind === 'camera').length;
@@ -256,7 +257,19 @@ function showStream(stream, kind = 'camera', participantId = '') {
     video.dataset.stream = stream.id;
     const label = document.createElement('span');
     label.className = 'share-video-name';
-    el('shareStage').append(video, label);
+    if (kind === 'screen') {
+      const backdrop = document.createElement('video');
+      backdrop.className = 'share-screen-backdrop';
+      backdrop.autoplay = true; backdrop.playsInline = true; backdrop.muted = true;
+      backdrop.setAttribute('aria-hidden', 'true');
+      backdrop.tabIndex = -1;
+      backdrop.srcObject = stream;
+      videoBackdrops.set(key, backdrop);
+      el('shareStage').append(backdrop, video, label);
+      backdrop.play().catch(() => {});
+    } else {
+      el('shareStage').append(video, label);
+    }
     videoTiles.set(key, video);
     videoLabels.set(key, label);
   }
@@ -275,8 +288,11 @@ function showStream(stream, kind = 'camera', participantId = '') {
   video.play().catch(() => {});
   stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
     if (video.srcObject !== stream) return;
+    video.srcObject = null;
     video.remove(); videoTiles.delete(key);
     videoLabels.get(key)?.remove(); videoLabels.delete(key);
+    const backdrop = videoBackdrops.get(key);
+    if (backdrop) { backdrop.srcObject = null; backdrop.remove(); videoBackdrops.delete(key); }
     refreshStageLayout();
     el('shareWaiting').hidden = videoTiles.size > 0;
   }, {once:true}));
@@ -437,6 +453,7 @@ function reset() {
     for (const source of sourceStreams) source.getTracks().forEach(t => t.stop()); sourceStreams = [];
     videoTiles.forEach(video => { video.srcObject = null; video.remove(); }); videoTiles.clear();
     videoLabels.forEach(label => label.remove()); videoLabels.clear();
+    videoBackdrops.forEach(backdrop => { backdrop.srcObject = null; backdrop.remove(); }); videoBackdrops.clear();
     voiceStream?.getTracks().forEach(t => t.stop()); voiceStream = null; voiceEnabled = false;
     el('shareAudioOut').srcObject = null; el('shareAudio').textContent = 'Join voice'; el('shareAudio').setAttribute('aria-pressed','false');
     el('shareWaiting').hidden = false;
@@ -719,18 +736,24 @@ if (replayInvite) {
 const stage = el('shareStage');
 const viewer = dialog.querySelector('.share-shell');
 let theater = false;
+function fullscreenElement() {
+  return document.fullscreenElement || document.webkitFullscreenElement || null;
+}
 function exitViewer() {
   theater = false;
-  dialog.classList.remove('share-theater');
+  dialog.classList.remove('share-theater', 'share-viewer-open');
   document.documentElement.classList.remove('share-viewer-open');
   document.body.classList.remove('share-viewer-open');
-  if (document.fullscreenElement === viewer) document.exitFullscreen().catch(() => {});
+  if (fullscreenElement() === viewer) {
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else document.webkitExitFullscreen?.();
+  }
   try { screen.orientation?.unlock?.(); } catch {}
   el('shareFullscreen').textContent = 'Fullscreen / landscape';
 }
 async function enterViewer() {
   theater = true;
-  dialog.classList.add('share-theater');
+  dialog.classList.add('share-theater', 'share-viewer-open');
   document.documentElement.classList.add('share-viewer-open');
   document.body.classList.add('share-viewer-open');
   try {
@@ -743,12 +766,11 @@ async function enterViewer() {
   el('shareFullscreen').textContent = 'Exit fullscreen view';
 }
 el('shareFullscreen').onclick = () => theater ? exitViewer() : enterViewer();
-document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && theater) exitViewer();
-});
-document.addEventListener('webkitfullscreenchange', () => {
-  if (!document.webkitFullscreenElement && theater) exitViewer();
-});
+const handleFullscreenChange = () => {
+  if (!fullscreenElement() && theater) exitViewer();
+};
+document.addEventListener('fullscreenchange', handleFullscreenChange);
+document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
 
 el('shareAudio').onclick = async () => {
   if (!peer || !active) { message('Join a session before enabling voice.'); return; }
